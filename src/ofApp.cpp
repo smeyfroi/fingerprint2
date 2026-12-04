@@ -63,7 +63,9 @@ void ofApp::setup(){
     try {
       launch = composeLaunch(initialLaunch);
     } catch (const std::exception& error) {
-      hardExitWithAlert(std::string("Could not compose the launch: ") + error.what());
+      hardExitWithAlert(std::string("Could not compose the launch: ") + error.what()
+                        + "\n\nFor the options and what this launch offers, run in Terminal:\n"
+                        + "Fingerprints.app/Contents/MacOS/Fingerprints --help");
     }
     currentLaunch = LaunchSelection { launch.launchFile, launch.gridName, initialLaunch.rig };
     applySessionRuntimeSettings(launch.session.json);

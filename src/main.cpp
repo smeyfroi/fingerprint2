@@ -1,5 +1,9 @@
+#include <algorithm>
 #include <csignal>
 #include <cstdlib>
+#include <iostream>
+#include <sstream>
+#include <unistd.h>
 
 #include "ofMain.h"
 #include "ofApp.h"
@@ -71,6 +75,82 @@ bool isShiftKeyHeldAtLaunch() {
           & kCGEventFlagMaskShift) != 0;
 }
 
+constexpr const char* USAGE = R"(Usage: Fingerprints [options]
+
+Play a performance, or a grid of the Studio through a rig:
+  --launch PATH        a performance.json or studio.json, or the folder that holds one
+  --grid NAME          the grid to play first; the Studio needs one (a name, or a grid folder)
+  --rig NAME           Studio only: a rig by name (in studio.json's rigFolders) or by path;
+                       without it, studio.json's "rig"
+  --practice           a rehearsal: the take records from the first wake, no automatic drawings
+
+Other options:
+  --session FILE       play one session file (the older way, before launch files)
+  --studio             a studio launch: one screen, the notebook showing
+  --tab NAME           open the Controls window on this tab (perform, patch, live-calibration...)
+  --fingerprints DIR   the folder of fingerprints, in place of the launch's own
+  --no-osc             leave the iPad's OSC ports alone
+  --no-midi            leave the MIDI controllers alone
+  --osc-ports IN OUT   OSC on these ports in place of 8000 and 9000
+  --two-windows        the Controls window at the left 70%, the Output window beside it
+  -h, --help           print this and quit
+
+Examples:
+  Fingerprints --launch ~/Documents/MarkSynth-performances/Performances/2026-10-30-belfast
+  Fingerprints --launch ~/Documents/MarkSynth-performances/Studio --grid baroque-duo-1 --rig recorded-belfast-2026-11-01
+
+With no options the app opens the last session it played. Keys held while it starts:
+Shift chooses a session, Option keeps to one screen, Control swaps the two screens.
+The Fingerprints Launcher app asks for all of this in dialogs.
+)";
+
+// The grids and rigs a launch file offers, for a message when a launch cannot be composed.
+std::string launchChoices(const std::filesystem::path& given) {
+  namespace fs = std::filesystem;
+  std::ostringstream out;
+  try {
+    const fs::path file = ofxMarkSynth::launchFileIn(given);
+    const ofJson launch = ofLoadJson(file);
+    const fs::path dir = fs::absolute(file).parent_path();
+    auto listFolder = [&](const char* key, bool grids) {
+      std::vector<std::string> names;
+      if (!launch.contains(key) || !launch[key].is_array()) return names;
+      for (const auto& folder : launch[key]) {
+        if (!folder.is_string()) continue;
+        const fs::path root = (dir / folder.get<std::string>()).lexically_normal();
+        if (!fs::is_directory(root)) continue;
+        for (const auto& entry : fs::directory_iterator(root)) {
+          if (grids && entry.is_directory() && fs::is_directory(entry.path() / "config" / "synth")) names.push_back(entry.path().filename().string());
+          if (!grids && entry.path().extension() == ".json") names.push_back(entry.path().stem().string());
+        }
+      }
+      std::sort(names.begin(), names.end());
+      return names;
+    };
+    std::vector<std::string> grids = listFolder("gridFolders", true);
+    if (launch.contains("grids") && launch["grids"].is_array()) {
+      for (const auto& entry : launch["grids"]) {
+        if (entry.is_object() && entry.contains("grid") && entry["grid"].is_string()) grids.push_back(fs::path(entry["grid"].get<std::string>()).filename().string());
+      }
+    }
+    if (!grids.empty()) {
+      out << "\nGrids in " << file.string() << ":\n";
+      for (const auto& name : grids) out << "  " << name << "\n";
+    }
+    const std::vector<std::string> rigs = listFolder("rigFolders", false);
+    if (!rigs.empty()) {
+      out << "\nRigs (--rig):\n";
+      for (const auto& name : rigs) out << "  " << name << "\n";
+    }
+  } catch (const std::exception&) {}
+  return out.str();
+}
+
+[[noreturn]] void usageError(const std::string& problem) {
+  std::cerr << "Fingerprints: " << problem << "\n\n" << USAGE;
+  std::exit(2);
+}
+
 } // namespace
 
 //========================================================================
@@ -129,21 +209,52 @@ int main(int argc, char** argv) {
   std::string launchRig;
   for (int i = 1; i < argc; ++i) {
     const std::string argument = argv[i];
-    if (argument == "--session" && i + 1 < argc) initialSession = argv[++i];
-    else if (argument == "--launch" && i + 1 < argc) launchFile = argv[++i];
-    else if (argument == "--grid" && i + 1 < argc) launchGrid = argv[++i];
-    else if (argument == "--rig" && i + 1 < argc) launchRig = argv[++i];
+    // The value after an option, or the usage when it is missing.
+    auto value = [&](const char* what) -> std::string {
+      if (i + 1 >= argc || std::string(argv[i + 1]).rfind("--", 0) == 0) usageError(argument + " needs " + what);
+      return argv[++i];
+    };
+    if (argument == "-h" || argument == "--help") {
+      std::cout << USAGE;
+      return 0;
+    }
+    // What macOS and Xcode add on their own: a Finder process serial number, and -NS... / -Apple... defaults with a value.
+    if (argument.rfind("-psn_", 0) == 0) continue;
+    if (argument.rfind("-NS", 0) == 0 || argument.rfind("-Apple", 0) == 0) {
+      if (i + 1 < argc && argv[i + 1][0] != '-') ++i;
+      continue;
+    }
+    if (argument == "--session") initialSession = value("a session file");
+    else if (argument == "--launch") launchFile = value("a performance.json, a studio.json or their folder");
+    else if (argument == "--grid") launchGrid = value("a grid name");
+    else if (argument == "--rig") launchRig = value("a rig name");
     else if (argument == "--studio") initialStudio = true;
     else if (argument == "--practice") practice = true;
     else if (argument == "--no-osc") osc = false;
     else if (argument == "--no-midi") midi = false;
     else if (argument == "--one-window") oneWindow = true;
     else if (argument == "--two-windows") oneWindow = false;
-    else if (argument == "--tab" && i + 1 < argc) initialTab = argv[++i];
-    else if (argument == "--fingerprints" && i + 1 < argc) fingerprintsFolder = argv[++i];
-    else if (argument == "--osc-ports" && i + 2 < argc) {
-      oscReceivePort = std::atoi(argv[++i]);
-      oscSendPort = std::atoi(argv[++i]);
+    else if (argument == "--tab") initialTab = value("a tab name");
+    else if (argument == "--fingerprints") fingerprintsFolder = value("a folder");
+    else if (argument == "--osc-ports") {
+      oscReceivePort = std::atoi(value("two ports, IN and OUT").c_str());
+      oscSendPort = std::atoi(value("two ports, IN and OUT").c_str());
+      if (oscReceivePort <= 0 || oscSendPort <= 0) usageError("--osc-ports needs two port numbers");
+    }
+    else usageError("unknown option " + argument);
+  }
+  if (!launchFile.empty() && !initialSession.empty()) usageError("--launch and --session are two ways to start: give one");
+  if ((!launchGrid.empty() || !launchRig.empty()) && launchFile.empty()) usageError("--grid and --rig go with --launch");
+  // A launch that cannot be composed: from a terminal, say why and what it offers, and stop. Opened
+  // another way (the launcher, Finder), the app goes on and shows the same reason in an alert.
+  if (!launchFile.empty()) {
+    try {
+      (void)ofxMarkSynth::composeLaunch({ launchFile, launchGrid, launchRig });
+    } catch (const std::exception& error) {
+      if (isatty(STDERR_FILENO)) {
+        std::cerr << "Fingerprints: " << error.what() << "\n" << launchChoices(launchFile) << "\n" << USAGE;
+        return 2;
+      }
     }
   }
   // init GLFW manually (since no OF window yet)
