@@ -75,13 +75,13 @@ for f in d.get('gridFolders',[]):
 			end if
 		end repeat
 	end repeat
-	set kind to item 3 of target
+	set launchKind to item 3 of target
 	set chosenName to item 4 of target
 	set rigPath to ""
 	set rigLabel to ""
 	set mode to ""
 	-- The Studio joins a grid and a rig at launch: the rigs of studio.json's rigFolders, its default first.
-	if kind is "studio" then
+	if launchKind is "studio" then
 		set rigs to paragraphs of (do shell script "/usr/bin/python3 -c " & quoted form of ("import json,os,sys
 p=sys.argv[1]; d=json.load(open(p)); here=os.path.dirname(p)
 first=os.path.normpath(os.path.join(here,os.path.expanduser(d.get('rig',''))))
@@ -106,11 +106,11 @@ print(chr(10).join(found))") & " " & quoted form of studioFile)
 			end if
 		end repeat
 	end if
-	if kind is "performance" then
+	if launchKind is "performance" then
 		set answer to button returned of (display dialog "Play " & chosenName & " for the show, or as a practice (no take on the first wake, no auto drawings)?" buttons {"Cancel", "Practice", "Show"} default button "Show" with title "Fingerprints")
 		if answer is "Practice" then set mode to "practice"
 	end if
-	if kind is "studio" then
+	if launchKind is "studio" then
 		set chosenLabel to "the Studio grid " & chosenName & rigLabel
 	else
 		set chosenLabel to "the performance " & chosenName
