@@ -1,6 +1,6 @@
 -- Fingerprints Launcher: play a performance, or a Studio grid, without a terminal window.
--- Double-click: choose from the performances and the Studio grids, in a list under two headings; a Studio grid then takes a rig. Drop a performance folder,
--- a performance.json or a studio.json on it: play that. It opens Fingerprints.app by its bundle id
+-- Double-click: choose from the performances and the Studio grids, in a list under two headings; a Studio grid then takes a rig. Drop a performance folder
+-- or its performance.json on it: play that. Drop a studio.json: choose a grid, then a rig. Drop a Studio grid's folder: choose a rig. It opens Fingerprints.app by its bundle id
 -- with --launch (ofxMarkSynth LaunchComposer). Built by build-launcher.sh.
 -- It remembers the last launch in the defaults domain com.meyfroidt.fingerprint2.launcher and offers it first.
 
@@ -77,12 +77,19 @@ for f in d.get('gridFolders',[]):
 	end repeat
 	set launchKind to item 3 of target
 	set chosenName to item 4 of target
+	if launchKind is "studio" then
+		chooseRigAndPlay(item 1 of target, item 2 of target, chosenName)
+		return
+	end if
+	playPerformance(item 1 of target, chosenName)
+end run
+
+-- The Studio joins a grid and a rig at launch: the rigs of studio.json's rigFolders, its default first.
+on chooseRigAndPlay(studioFile, gridPath, chosenName)
 	set chosenRig to ""
 	set rigLabel to ""
 	set mode to ""
-	-- The Studio joins a grid and a rig at launch: the rigs of studio.json's rigFolders, its default first.
-	if launchKind is "studio" then
-		set rigs to paragraphs of (do shell script "/usr/bin/python3 -c " & quoted form of ("import json,os,sys
+	set rigs to paragraphs of (do shell script "/usr/bin/python3 -c " & quoted form of ("import json,os,sys
 p=sys.argv[1]; d=json.load(open(p)); here=os.path.dirname(p)
 first=os.path.normpath(os.path.join(here,os.path.expanduser(d.get('rig',''))))
 found=[first] if os.path.isfile(first) else []
@@ -93,41 +100,93 @@ for f in d.get('rigFolders',[]):
       q=os.path.join(r,n)
       if n.endswith('.json') and q not in found: found.append(q)
 print(chr(10).join(found))") & " " & quoted form of studioFile)
-		set rigNames to {}
-		repeat with onePath in rigs
-			set rigNames to rigNames & {(do shell script "basename " & quoted form of (onePath as text) & " .json")}
-		end repeat
-		set pickedRig to choose from list rigNames with title "Fingerprints" with prompt "Play " & chosenName & " through the rig:" default items {item 1 of rigNames} OK button name "Play"
-		if pickedRig is false then return
-		repeat with i from 1 to count of rigNames
-			if item i of rigNames is (item 1 of pickedRig) then
-				set chosenRig to item i of rigs as text
-				set rigLabel to " through the rig " & (item i of rigNames)
-			end if
-		end repeat
-		-- A live rig can be a rehearsal, as play-live-practice.sh was.
-		set rigKind to do shell script "/usr/bin/python3 -c " & quoted form of "import json,sys; print(json.load(open(sys.argv[1])).get('kind',''))" & " " & quoted form of chosenRig
-		if rigKind is "live" then
-			set answer to button returned of (display dialog "Play " & chosenName & rigLabel & ", or as a practice (the take records from the first wake, no automatic drawings)?" buttons {"Cancel", "Practice", "Play"} default button "Play" with title "Fingerprints")
-			if answer is "Practice" then set mode to "practice"
+	set rigNames to {}
+	repeat with onePath in rigs
+		set rigNames to rigNames & {(do shell script "basename " & quoted form of (onePath as text) & " .json")}
+	end repeat
+	set pickedRig to choose from list rigNames with title "Fingerprints" with prompt "Play " & chosenName & " through the rig:" default items {item 1 of rigNames} OK button name "Play"
+	if pickedRig is false then return
+	repeat with i from 1 to count of rigNames
+		if item i of rigNames is (item 1 of pickedRig) then
+			set chosenRig to item i of rigs as text
+			set rigLabel to " through the rig " & (item i of rigNames)
 		end if
-	end if
-	if launchKind is "performance" then
-		set answer to button returned of (display dialog "Play " & chosenName & " for the show, or as a practice (no take on the first wake, no auto drawings)?" buttons {"Cancel", "Practice", "Show"} default button "Show" with title "Fingerprints")
+	end repeat
+	-- A live rig can be a rehearsal, as play-live-practice.sh was.
+	set rigKind to do shell script "/usr/bin/python3 -c " & quoted form of "import json,sys; print(json.load(open(sys.argv[1])).get('kind',''))" & " " & quoted form of chosenRig
+	if rigKind is "live" then
+		set answer to button returned of (display dialog "Play " & chosenName & rigLabel & ", or as a practice (the take records from the first wake, no automatic drawings)?" buttons {"Cancel", "Practice", "Play"} default button "Play" with title "Fingerprints")
 		if answer is "Practice" then set mode to "practice"
 	end if
-	if launchKind is "studio" then
-		set chosenLabel to "the Studio grid " & chosenName & rigLabel
-	else
-		set chosenLabel to "the performance " & chosenName
-	end if
+	set chosenLabel to "the Studio grid " & chosenName & rigLabel
 	if mode is "practice" then set chosenLabel to chosenLabel & " (practice)"
-	launchIt(item 1 of target, item 2 of target, chosenRig, mode, chosenLabel)
-end run
+	launchIt(studioFile, gridPath, chosenRig, mode, chosenLabel)
+end chooseRigAndPlay
 
+on playPerformance(performanceFile, chosenName)
+	set mode to ""
+	set answer to button returned of (display dialog "Play " & chosenName & " for the show, or as a practice (no take on the first wake, no auto drawings)?" buttons {"Cancel", "Practice", "Show"} default button "Show" with title "Fingerprints")
+	if answer is "Practice" then set mode to "practice"
+	set chosenLabel to "the performance " & chosenName
+	if mode is "practice" then set chosenLabel to chosenLabel & " (practice)"
+	launchIt(performanceFile, "", "", mode, chosenLabel)
+end playPerformance
+
+-- A drop: a performance (folder or file), a studio.json (or its folder), or a grid in a Studio.
 on open droppedItems
 	set dropped to POSIX path of (item 1 of droppedItems)
-	launchIt(dropped, "", "", "", "Dropped: " & dropped)
+	set found to paragraphs of (do shell script "/usr/bin/python3 -c " & quoted form of ("import json,os,sys
+p=os.path.normpath(sys.argv[1])
+def kind(f):
+  try: return json.load(open(f)).get('kind','')
+  except Exception: return ''
+if os.path.isdir(p):
+  for n in ('performance.json','studio.json'):
+    if os.path.isfile(os.path.join(p,n)): p=os.path.join(p,n); break
+if os.path.isfile(p) and kind(p) in ('performance','studio'):
+  print(kind(p)); print(p); print(os.path.basename(os.path.dirname(p)))
+elif os.path.isdir(os.path.join(p,'config','synth')):
+  up=os.path.dirname(p)
+  while up!=os.path.dirname(up) and not os.path.isfile(os.path.join(up,'studio.json')): up=os.path.dirname(up)
+  s=os.path.join(up,'studio.json')
+  if os.path.isfile(s): print('grid'); print(s); print(p)
+  else: print('other'); print(p); print('')
+else:
+  print('other'); print(p); print('')") & " " & quoted form of dropped)
+	set droppedKind to item 1 of found
+	if droppedKind is "performance" then
+		playPerformance(item 2 of found, item 3 of found)
+	else if droppedKind is "studio" then
+		set studioFile to item 2 of found
+		set gridPaths to paragraphs of (do shell script "/usr/bin/python3 -c " & quoted form of ("import json,os,sys
+p=sys.argv[1]; d=json.load(open(p)); here=os.path.dirname(p)
+for f in d.get('gridFolders',[]):
+  r=os.path.normpath(os.path.join(here,os.path.expanduser(f)))
+  if os.path.isdir(r):
+    for n in sorted(os.listdir(r)):
+      if os.path.isdir(os.path.join(r,n,'config','synth')): print(os.path.join(r,n))") & " " & quoted form of studioFile)
+		set gridNames to {}
+		repeat with onePath in gridPaths
+			set gridNames to gridNames & {(do shell script "basename " & quoted form of (onePath as text))}
+		end repeat
+		if gridNames is {} then
+			display alert "No grids" message "The gridFolders of " & studioFile & " hold no grid."
+			return
+		end if
+		set picked to choose from list gridNames with title "Fingerprints" with prompt "Play the Studio grid:" OK button name "Next"
+		if picked is false then return
+		repeat with i from 1 to count of gridNames
+			if item i of gridNames is (item 1 of picked) then
+				chooseRigAndPlay(studioFile, item i of gridPaths as text, item i of gridNames)
+				return
+			end if
+		end repeat
+	else if droppedKind is "grid" then
+		set gridPath to item 3 of found
+		chooseRigAndPlay(item 2 of found, gridPath, (do shell script "basename " & quoted form of gridPath))
+	else
+		launchIt(dropped, "", "", "", "Dropped: " & dropped)
+	end if
 end open
 
 on launchIt(launchFile, gridPath, rigPath, mode, label)
