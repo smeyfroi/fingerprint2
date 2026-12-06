@@ -77,7 +77,7 @@ for f in d.get('gridFolders',[]):
 	end repeat
 	set launchKind to item 3 of target
 	set chosenName to item 4 of target
-	set rigPath to ""
+	set chosenRig to ""
 	set rigLabel to ""
 	set mode to ""
 	-- The Studio joins a grid and a rig at launch: the rigs of studio.json's rigFolders, its default first.
@@ -94,19 +94,19 @@ for f in d.get('rigFolders',[]):
       if n.endswith('.json') and q not in found: found.append(q)
 print(chr(10).join(found))") & " " & quoted form of studioFile)
 		set rigNames to {}
-		repeat with rigPath in rigs
-			set rigNames to rigNames & {(do shell script "basename " & quoted form of (rigPath as text) & " .json")}
+		repeat with onePath in rigs
+			set rigNames to rigNames & {(do shell script "basename " & quoted form of (onePath as text) & " .json")}
 		end repeat
 		set pickedRig to choose from list rigNames with title "Fingerprints" with prompt "Play " & chosenName & " through the rig:" default items {item 1 of rigNames} OK button name "Play"
 		if pickedRig is false then return
 		repeat with i from 1 to count of rigNames
 			if item i of rigNames is (item 1 of pickedRig) then
-				set rigPath to item i of rigs as text
+				set chosenRig to item i of rigs as text
 				set rigLabel to " through the rig " & (item i of rigNames)
 			end if
 		end repeat
 		-- A live rig can be a rehearsal, as play-live-practice.sh was.
-		set rigKind to do shell script "/usr/bin/python3 -c " & quoted form of "import json,sys; print(json.load(open(sys.argv[1])).get('kind',''))" & " " & quoted form of rigPath
+		set rigKind to do shell script "/usr/bin/python3 -c " & quoted form of "import json,sys; print(json.load(open(sys.argv[1])).get('kind',''))" & " " & quoted form of chosenRig
 		if rigKind is "live" then
 			set answer to button returned of (display dialog "Play " & chosenName & rigLabel & ", or as a practice (the take records from the first wake, no automatic drawings)?" buttons {"Cancel", "Practice", "Play"} default button "Play" with title "Fingerprints")
 			if answer is "Practice" then set mode to "practice"
@@ -122,7 +122,7 @@ print(chr(10).join(found))") & " " & quoted form of studioFile)
 		set chosenLabel to "the performance " & chosenName
 	end if
 	if mode is "practice" then set chosenLabel to chosenLabel & " (practice)"
-	launchIt(item 1 of target, item 2 of target, rigPath, mode, chosenLabel)
+	launchIt(item 1 of target, item 2 of target, chosenRig, mode, chosenLabel)
 end run
 
 on open droppedItems
