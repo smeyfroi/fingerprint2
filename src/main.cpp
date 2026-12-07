@@ -65,16 +65,6 @@ bool isControlKeyHeldAtLaunch() {
           & kCGEventFlagMaskControl) != 0;
 }
 
-// Returns true if either Shift key is physically held right now (OS-level, like
-// the checks above). Held at launch to force the session-config chooser dialog
-// instead of reusing the remembered config. Read here because ofGetKeyPressed()
-// can't see the key in ofApp::setup(), where the chooser runs — which is why the
-// chooser's own forceChooseKey check never fired.
-bool isShiftKeyHeldAtLaunch() {
-  return (CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState)
-          & kCGEventFlagMaskShift) != 0;
-}
-
 constexpr const char* USAGE = R"(Usage: Fingerprints [options]
 
 Play a performance, or a grid of the Studio through a rig:
@@ -99,10 +89,18 @@ Examples:
   Fingerprints --launch ~/Documents/MarkSynth-performances/Performances/2026-10-30-belfast
   Fingerprints --launch ~/Documents/MarkSynth-performances/Studio --grid baroque-duo-1 --rig recorded-belfast-2026-11-01
 
-With no options the app opens the last session it played. Keys held while it starts:
-Shift chooses a session, Option keeps to one screen, Control swaps the two screens.
+With no options: in Terminal, this help; opened from Finder, the last performance played.
+Keys held while it starts: Option keeps to one screen, Control swaps the two screens.
 The Fingerprints Launcher app asks for all of this in dialogs.
 )";
+
+// The last launch (a performance.json) or session file played from Finder, or empty when there is
+// none or it has gone (ofApp saves it).
+std::filesystem::path rememberedLaunch() {
+  const auto pointer = ofxMarkSynth::getSessionConfigPointerFilePath("fingerprint2", "lastSessionConfig.json");
+  const auto path = ofxMarkSynth::loadLastSessionConfigPath(pointer);
+  return path ? *path : std::filesystem::path {};
+}
 
 // The grids and rigs a launch file offers, for a message when a launch cannot be composed.
 std::string launchChoices(const std::filesystem::path& given) {
@@ -245,6 +243,19 @@ int main(int argc, char** argv) {
   }
   if (!launchFile.empty() && !initialSession.empty()) usageError("--launch and --session are two ways to start: give one");
   if ((!launchGrid.empty() || !launchRig.empty()) && launchFile.empty()) usageError("--grid and --rig go with --launch");
+  // Nothing to play named. From a terminal: the help, and the last launch to copy. Opened from
+  // Finder: the last launch, played as --launch plays it; with none, ofApp says to use the Launcher.
+  if (launchFile.empty() && initialSession.empty()) {
+    const std::filesystem::path last = rememberedLaunch();
+    if (isatty(STDERR_FILENO)) {
+      std::cerr << "Fingerprints: nothing to play: give --launch (or --session).\n";
+      if (!last.empty()) std::cerr << "The last one played: Fingerprints " << (ofxMarkSynth::isLaunchFile(ofLoadJson(last)) ? "--launch " : "--session ") << last.string() << "\n";
+      std::cerr << "\n" << USAGE;
+      return 2;
+    }
+    if (!last.empty() && ofxMarkSynth::isLaunchFile(ofLoadJson(last))) launchFile = last;
+    else initialSession = last;
+  }
   // A launch that cannot be composed: from a terminal, say why and what it offers, and stop. Opened
   // another way (the launcher, Finder), the app goes on and shows the same reason in an alert.
   if (!launchFile.empty()) {
@@ -281,7 +292,7 @@ int main(int argc, char** argv) {
   
   // A studio launch (play-recorded.sh, --studio) stays on one screen, the laptop's; a live
   // launch (play-live*.sh) takes both screens when there are two. Hold Option/Alt at launch to
-  // force the single-screen windowed layout anyway (parallels Shift-to-rechoose-config).
+  // force the single-screen windowed layout anyway.
   const bool optionHeld = isOptionKeyHeldAtLaunch();
   // A launch's screens follow its rig (owner 2026-11-21: the MOTU rigs should use both screens):
   // a live rig takes both, a recorded one stays on the laptop's. A Studio launch shows the notebook
@@ -306,13 +317,6 @@ int main(int argc, char** argv) {
   const bool swapDisplays = isControlKeyHeldAtLaunch();
   if (swapDisplays) {
     ofLogNotice() << "Control held at launch: swapping main/gui displays";
-  }
-
-  // Hold Shift at launch to re-choose the session config (instead of booting the
-  // remembered one). Detected OS-level here for the reasons above; passed to ofApp.
-  const bool forceChooseConfig = isShiftKeyHeldAtLaunch();
-  if (forceChooseConfig) {
-    ofLogNotice() << "Shift held at launch: choosing session config";
   }
 
   // The GUI on the laptop's own screen and the visuals on the other, the audience's. A Mac with no
@@ -364,7 +368,6 @@ int main(int argc, char** argv) {
   auto guiWindow = ofCreateWindow(guiSettings);
 
   auto mainApp = std::make_shared<ofApp>();
-  mainApp->setForceChooseConfig(forceChooseConfig);
   mainApp->setInitialSession(initialSession);
   mainApp->setInitialLaunch({ launchFile, launchGrid, launchRig });
   mainApp->setInitialStudio(initialStudio);

@@ -81,13 +81,9 @@ void ofApp::setup(){
     installSynth(buildResourceManagerFromSessionConfig(session), initialStudio);
     return;
   }
-  auto resources = loadSessionResourceManagerOrExit({
-    .appNamespace = "fingerprint2",
-    .dialogTitle = "Choose fingerprint2 session config (JSON)",
-    .forceChoose = forceChooseConfig,
-  });
-
-  installSynth(std::move(resources), initialStudio);
+  // Opened from Finder with nothing played before (main.cpp plays the last launch when there is one).
+  hardExitWithAlert("Nothing to play.\n\nOpen a performance or a Studio grid from the Fingerprints Launcher.\n\n"
+                    "For the options, run in Terminal:\nFingerprints.app/Contents/MacOS/Fingerprints --help");
 }
 
 void ofApp::installSynth(ResourceManager resources, bool studio) {

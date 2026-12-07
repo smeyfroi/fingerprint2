@@ -16,7 +16,6 @@ class ofApp : public ofBaseApp {
 public:
   void setup() override;
   void setGuiWindowPtr(std::shared_ptr<ofAppBaseWindow> windowPtr) { guiWindowPtr = windowPtr; }
-  void setForceChooseConfig(bool v) { forceChooseConfig = v; }
   void setInitialSession(std::filesystem::path path) { initialSession = std::move(path); }
   void setInitialLaunch(ofxMarkSynth::LaunchSelection selection) { initialLaunch = std::move(selection); }
   void setInitialStudio(bool enabled) { initialStudio = enabled; }
@@ -76,7 +75,6 @@ private:
   std::shared_ptr<ofxMarkSynth::Synth> synthPtr;
   bool guiWindowListenersAttached { false };
   bool isShuttingDown { false };
-  bool forceChooseConfig { false };
   MidiController midiController;
   ApcMiniController apcMiniController;
   NanoKontrol2Controller nanoKontrolController;
