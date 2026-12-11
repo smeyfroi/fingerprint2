@@ -115,7 +115,7 @@ print(chr(10).join(found))") & " " & quoted form of studioFile)
 	-- A live rig can be a rehearsal, as play-live-practice.sh was.
 	set rigKind to do shell script "/usr/bin/python3 -c " & quoted form of "import json,sys; print(json.load(open(sys.argv[1])).get('kind',''))" & " " & quoted form of chosenRig
 	if rigKind is "live" then
-		set answer to button returned of (display dialog "Play " & chosenName & rigLabel & ", or as a practice (the take records from the first wake, no automatic drawings)?" buttons {"Cancel", "Practice", "Play"} default button "Play" with title "Fingerprints")
+		set answer to button returned of (display dialog "Play " & chosenName & rigLabel & ", or as a practice (no take on the first wake, no auto drawings)?" buttons {"Cancel", "Practice", "Play"} default button "Play" with title "Fingerprints")
 		if answer is "Practice" then set mode to "practice"
 	end if
 	set chosenLabel to "the Studio grid " & chosenName & rigLabel

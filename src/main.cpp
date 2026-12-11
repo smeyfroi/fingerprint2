@@ -72,7 +72,7 @@ Play a performance, or a grid of the Studio through a rig:
   --grid NAME          the grid to play first; the Studio needs one (a name, or a grid folder)
   --rig NAME           Studio only: a rig by name (in studio.json's rigFolders) or by path;
                        without it, studio.json's "rig"
-  --practice           a rehearsal: the take records from the first wake, no automatic drawings
+  --practice           a rehearsal: no take on the first wake, no automatic drawings
 
 Other options:
   --session FILE       play one session file (the older way, before launch files)
@@ -164,8 +164,8 @@ int main(int argc, char** argv) {
 
   std::filesystem::path initialSession;
   bool initialStudio = false;
-  // --practice (play-live-practice.sh): the live session for a rehearsal, with its recording on the
-  // first wake and its auto snapshots off whatever the session says.
+  // --practice: the live session for a rehearsal. Its recording on the first wake and its auto
+  // snapshots are both off, whatever the session says.
   bool practice = false;
   // --no-osc: the iPad's port is not bound and nothing is echoed. For a launch that runs by
   // itself beside the rig (a take replayed, a fingerprint captured): it cannot take the port the
