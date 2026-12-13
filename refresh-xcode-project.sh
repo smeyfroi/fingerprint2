@@ -16,8 +16,9 @@
 #   * It rewrites this project's Makefile, throwing away the wrapper that bundles
 #     Syphon.framework into the make-built app. Without it `make` produces an app that
 #     dies at launch: "Library not loaded: @loader_path/../Frameworks/Syphon.framework".
-#   * It overwrites Project.xcconfig, which holds the product name, bundle id and
-#     version (see addons/ofxMarkSynth/docs/dev/fingerprint2-release-build.md).
+#   * It overwrites Project.xcconfig, which holds the C++ standard and the build
+#     number. The product name, bundle id, version and icon are in App.xcconfig, which
+#     it never changes (see addons/ofxMarkSynth/docs/dev/fingerprint2-release-build.md).
 #   * It rewrites the two shared schemes to build "fingerprint2.app". The product is
 #     Fingerprints.app (App.xcconfig), and a scheme that names another product cannot
 #     launch it from Xcode.
