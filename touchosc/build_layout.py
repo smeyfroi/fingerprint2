@@ -59,7 +59,9 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import os
 import re
+import shutil
 import sys
 import xml.etree.ElementTree as ET
 import zlib
@@ -89,8 +91,23 @@ def read_xml(path: Path) -> str:
 
 
 def write_tosc(path: Path, xml: str) -> bytes:
+    """Write the layout in one step. The bytes go to a file beside the layout and are read back:
+    they must decompress to `xml`. Only then does that file take the layout's place, so a write
+    that is cut short, or bytes that do not read back, leave the layout as it was."""
     data = zlib.compress(xml.encode("utf-8"), ZLIB_LEVEL)
-    path.write_bytes(data)
+    beside = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        with open(beside, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if zlib.decompress(beside.read_bytes()).decode("utf-8") != xml:
+            raise ValueError(f"the new layout does not read back as the XML that made it; {path} is as it was")
+        if path.exists():
+            shutil.copymode(path, beside)
+        os.replace(beside, path)
+    finally:
+        beside.unlink(missing_ok=True)
     return data
 
 
@@ -2432,8 +2449,7 @@ def cmd_apply(args) -> int:
         print("\n-- dry run, nothing written")
         return 0
     out = Path(args.out) if args.out else path
-    data = write_tosc(out, xml)
-    assert zlib.decompress(data).decode("utf-8") == xml, "recompress/decompress mismatch"
+    data = write_tosc(out, xml)          # read back and compared before it takes the layout's place
     print(f"\n-- wrote {out} ({len(data)} bytes, verified to decompress back to the "
           f"exact XML above)")
     return 0
