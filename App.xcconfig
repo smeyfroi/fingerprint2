@@ -63,3 +63,19 @@ INFOPLIST_KEY_NSDesktopFolderUsageDescription = Fingerprints reads performance g
 
 ICON_NAME = icon.icns
 ICON_FILE = $(ICON_NAME)
+
+// --- No assertions in the Release app --------------------------------------
+// The owner, 13 December 2026: "we should make sure assertions are not a part of the live
+// build i think?" NDEBUG turns assert() into nothing, and with it the IM_ASSERT of ImGui and
+// the JSON_ASSERT of the JSON library. Before this the Release app kept every assertion, and
+// one that failed ended the show. The Debug app keeps its assertions, for tests.
+//
+// The define goes through this key because the project file sets GCC_PREPROCESSOR_DEFINITIONS
+// and OTHER_CFLAGS on the target with no $(inherited), so a define under either of them in an
+// xcconfig file never reaches the compiler. projectGenerator writes the project file, so the
+// define cannot live there. This key adds -D flags to every C, C++ and Objective-C compile,
+// and the project file does not set it.
+//
+// Check it on the built app, from this folder. The command must print nothing:
+//   nm -u bin/Fingerprints.app/Contents/MacOS/Fingerprints | grep __assert_rtn
+GCC_PREPROCESSOR_DEFINITIONS_NOT_USED_IN_PRECOMPS[config=Release] = NDEBUG
