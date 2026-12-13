@@ -110,8 +110,9 @@ namespace ofxMarkSynth {
 /// its own socket threading and getNextMessage() is synchronous, so unlike the
 /// MIDI controllers no lock-free ring buffer is needed. The iPad's address is
 /// learned from the first inbound packet, so there is no hard-coded client IP.
-/// A datagram that is not OSC is dropped and counted (OscGuardedReceiver.h), and
-/// update() says so in the log, at most once in kDroppedLogIntervalMs.
+/// A datagram that is not OSC is dropped and counted (OscGuardedReceiver.h). A
+/// message with a value that is not a finite number is ignored whole. update()
+/// says both in the log, at most once in kIgnoredLogIntervalMs each.
 ///
 /// Outbound messages are built here on the main thread (the synth reads must
 /// stay on it) but sent from OscSendThread, so no socket call runs on the
@@ -142,7 +143,7 @@ public:
   static constexpr uint64_t kFullSyncIntervalMs  = 2000;  // re-push all control state every ~2 s
   static constexpr uint64_t kIdleGuardMs         = 1500;  // ...but only while the surface is quiet
   static constexpr double   kSlowUpdateWarnMs    = 4.0;   // update() longer than this logs a breakdown
-  static constexpr uint64_t kDroppedLogIntervalMs = 10000; // dropped datagrams are said this often at most
+  static constexpr uint64_t kIgnoredLogIntervalMs = 10000; // what the app did not take is said this often at most
 
   // === Per-strip R/M/S state (/layer/<i>/state) ===
   // The nanoKONTROL2's per-strip cue grammar, packed into one int so the iPad can
@@ -240,12 +241,22 @@ private:
   bool startReceiver();
   int pollIncoming();  // returns the number of non-/sync messages handled
 
-  // Datagrams the receiver dropped because they are not OSC, not yet said in the log.
-  uint64_t droppedUnsaid_ = 0;
-  std::string droppedLast_;      // the sender and the reason of the last one
-  bool droppedSaid_ = false;
-  uint64_t droppedSaidMs_ = 0;
-  void reportDropped(bool atOnce = false);
+  // What the port received and the app did not take, counted until the log says it: the first
+  // at once, then at most once in kIgnoredLogIntervalMs, so a device that keeps sending cannot
+  // fill the log.
+  struct Unsaid {
+    uint64_t count = 0;
+    std::string last;       // what the log says about the last one
+    bool said = false;      // the log has had a line before
+    uint64_t saidMs = 0;
+    bool due(uint64_t nowMs, bool atOnce) const {
+      return count > 0 && (atOnce || !said || nowMs - saidMs >= kIgnoredLogIntervalMs);
+    }
+    void clear(uint64_t nowMs) { count = 0; said = true; saidMs = nowMs; }
+  };
+  Unsaid dropped_;     // datagrams that are not OSC (OscGuardedReceiver.h)
+  Unsaid notFinite_;   // messages with a value that is not a finite number
+  void reportIgnored(bool atOnce = false);
   void handleMessage(const ofxOscMessage& m);
 
   // Target resolution (nullptr if absent in the current config).

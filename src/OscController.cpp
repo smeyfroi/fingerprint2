@@ -47,7 +47,7 @@ void OscController::update() {
   for (const auto& line : sender.takeLogLines()) {
     ofLogWarning("OscController") << line;
   }
-  reportDropped();
+  reportIgnored();
   sendCount_ = 0;
   sendMs_ = 0.0;
   const auto t0 = Clock::now();
@@ -73,7 +73,7 @@ void OscController::update() {
 void OscController::exit() {
   // ofxOscReceiver tears itself down on destruction. The send thread is joined
   // here so nothing is still sending while the app shuts down.
-  if (listening) reportDropped(true);   // the drops since the last line still get theirs
+  if (listening) reportIgnored(true);   // what the log has not said yet still gets its line
   listening = false;
   senderReady = false;
   sender.stop();
@@ -132,22 +132,25 @@ void OscController::ensureSender(const std::string& host) {
   ofLogNotice("OscController") << "Echoing OSC state to " << host << ":" << sendPort_;
 }
 
-void OscController::reportDropped(bool atOnce) {
-  const auto dropped = receiver.takeDropped();
-  if (dropped.count > 0) {
-    droppedUnsaid_ += dropped.count;
-    droppedLast_ = "from " + dropped.host + ": " + dropped.reason;
+void OscController::reportIgnored(bool atOnce) {
+  const auto taken = receiver.takeDropped();
+  if (taken.count > 0) {
+    dropped_.count += taken.count;
+    dropped_.last = "from " + taken.host + ": " + taken.reason;
   }
-  if (droppedUnsaid_ == 0) return;
-  // The first one is said at once. A device that keeps sending them cannot fill the log.
   const uint64_t now = ofGetElapsedTimeMillis();
-  if (!atOnce && droppedSaid_ && now - droppedSaidMs_ < kDroppedLogIntervalMs) return;
-  ofLogWarning("OscController") << "Dropped " << droppedUnsaid_
-      << (droppedUnsaid_ == 1 ? " datagram that is" : " datagrams that are")
-      << " not OSC; the last came " << droppedLast_;
-  droppedUnsaid_ = 0;
-  droppedSaid_ = true;
-  droppedSaidMs_ = now;
+  if (dropped_.due(now, atOnce)) {
+    ofLogWarning("OscController") << "Dropped " << dropped_.count
+        << (dropped_.count == 1 ? " datagram that is" : " datagrams that are")
+        << " not OSC; the last came " << dropped_.last;
+    dropped_.clear(now);
+  }
+  if (notFinite_.due(now, atOnce)) {
+    ofLogWarning("OscController") << "Ignored " << notFinite_.count
+        << (notFinite_.count == 1 ? " message" : " messages")
+        << " with a value that is not a finite number; the last was " << notFinite_.last;
+    notFinite_.clear(now);
+  }
 }
 
 int OscController::pollIncoming() {
@@ -305,6 +308,18 @@ namespace {
     return (y < 4 ? 0 : 2) + (x < 4 ? 0 : 1);
   }
 
+  // True when every float and double of the message is a finite number once read as a float,
+  // which is how the handlers read them. std::clamp returns a NaN it is given, so a NaN would
+  // pass every range check below and land in a parameter, a trim or the desk's placement.
+  bool hasFiniteValues(const ofxOscMessage& m) {
+    for (std::size_t i = 0; i < m.getNumArgs(); ++i) {
+      const auto type = m.getArgType(i);
+      if (type != OFXOSC_TYPE_FLOAT && type != OFXOSC_TYPE_DOUBLE) continue;
+      if (!std::isfinite(static_cast<float>(m.getArgAsDouble(i)))) return false;
+    }
+    return true;
+  }
+
   // What a pad says on the surface: a scene's name, else the config cell's
   // headline, else its world, else its config; snapshots by slot (1-based,
   // as the GUI numbers them).
@@ -321,6 +336,12 @@ namespace {
 void OscController::handleMessage(const ofxOscMessage& m) {
   if (!synthPtr) return;
   const std::string& addr = m.getAddress();
+  // The whole message is ignored: NaN, inf and -inf are not a place on a fader.
+  if (!hasFiniteValues(m)) {
+    ++notFinite_.count;
+    notFinite_.last = asciiOnly(addr).substr(0, 80);
+    return;
+  }
 
   // === Set-pages grid surface (tab 2) ===
   // Handled before the generic single-float path below because /grid/press and
