@@ -7,6 +7,7 @@
 
 #include "ofMain.h"
 #include "ofApp.h"
+#include "PowerHold.h"
 #include "ofAppGLFWWindow.h"
 #include <GLFW/glfw3.h>
 #define GLFW_EXPOSE_NATIVE_COCOA
@@ -268,6 +269,12 @@ int main(int argc, char** argv) {
       }
     }
   }
+  // From here to the end of the run macOS saves no power on this app: the display stays on, no
+  // screen saver starts and App Nap leaves the app alone (PowerHold.h).
+  const PowerHold powerHold;
+  if (powerHold.held()) ofLogNotice("PowerHold") << "macOS power saving is held off for this run";
+  else ofLogWarning("PowerHold") << "macOS gave no hold: the display can sleep and the screen saver can start";
+
   // init GLFW manually (since no OF window yet)
   if(!glfwInit()){
       ofLogError() << "Could not init GLFW";
