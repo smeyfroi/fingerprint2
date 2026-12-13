@@ -52,6 +52,7 @@ void OscController::update() {
   sendMs_ = 0.0;
   const auto t0 = Clock::now();
   const int inbound = pollIncoming();
+  watchSurface();
   const double inMs = msSince(t0);
   const auto t1 = Clock::now();
   streamIndicators();
@@ -158,6 +159,7 @@ int OscController::pollIncoming() {
   while (receiver.hasWaitingMessages()) {
     ofxOscMessage m;
     if (!receiver.getNextMessage(m)) break;
+    lastInboundMs_ = ofGetElapsedTimeMillis();
 
     // Learn the surface's address from any inbound traffic, so we can echo
     // state back without a hard-coded client IP. On FIRST contact with a new
@@ -185,6 +187,20 @@ int OscController::pollIncoming() {
     ++handled;
   }
   return handled;
+}
+
+void OscController::watchSurface() {
+  if (!senderReady) return;
+  const bool heard = ofGetElapsedTimeMillis() - lastInboundMs_ < kSurfaceSilenceMs;
+  if (heard == surfaceHeard_) return;
+  surfaceHeard_ = heard;
+  if (!heard) {
+    surfaceWentSilent_ = true;
+    ofLogWarning("OscController") << "The surface at " << remoteHost << " has sent nothing for "
+        << kSurfaceSilenceMs / 1000 << " s: the IPAD lamp is out";
+  } else if (surfaceWentSilent_) {
+    ofLogNotice("OscController") << "The surface at " << remoteHost << " sends again: the IPAD lamp is lit";
+  }
 }
 
 bool OscController::maybePeriodicSync() {

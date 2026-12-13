@@ -144,6 +144,9 @@ public:
   static constexpr uint64_t kIdleGuardMs         = 1500;  // ...but only while the surface is quiet
   static constexpr double   kSlowUpdateWarnMs    = 4.0;   // update() longer than this logs a breakdown
   static constexpr uint64_t kIgnoredLogIntervalMs = 10000; // what the app did not take is said this often at most
+  // The surface pings /sync every 2 s. With nothing from it for this long it counts as gone and
+  // the IPAD lamp goes out: 2 pings can be lost on the way before the lamp is wrong.
+  static constexpr uint64_t kSurfaceSilenceMs    = 5000;
 
   // === Per-strip R/M/S state (/layer/<i>/state) ===
   // The nanoKONTROL2's per-strip cue grammar, packed into one int so the iPad can
@@ -210,8 +213,9 @@ public:
   void onSynthWillUnload();
 
   bool isListening() const { return listening; }
-  // True once a surface (the iPad) has sent a packet, so the app knows where to answer.
-  bool hasSurface() const { return senderReady; }
+  // True while a surface (the iPad) sends: it has sent a packet, so the app knows where to
+  // answer, and the last one came within kSurfaceSilenceMs. The IPAD lamp of the GUI shows it.
+  bool hasSurface() const { return senderReady && surfaceHeard_; }
   // Off for a launch that must leave the surface's port alone and take no moves from it
   // (--no-osc): a take replayed or a fingerprint captured while the rig may be in use beside it.
   void setEnabled(bool on) { enabled = on; }
@@ -240,6 +244,13 @@ private:
 
   bool startReceiver();
   int pollIncoming();  // returns the number of non-/sync messages handled
+
+  // Whether the surface still sends. The time is that of the poll on the main thread, so a
+  // frame that stalls (a grid change) reads the pings that queued meanwhile before it judges.
+  uint64_t lastInboundMs_ = 0;    // the last message of any kind, /sync too
+  bool surfaceHeard_ = false;
+  bool surfaceWentSilent_ = false;
+  void watchSurface();
 
   // What the port received and the app did not take, counted until the log says it: the first
   // at once, then at most once in kIgnoredLogIntervalMs, so a device that keeps sending cannot

@@ -243,6 +243,9 @@ touchosc/sharksynth.tosc`), so no backup copies are kept alongside it.
   iPad IP change — the surface's address. The Mac treats `/sync` as keepalive
   only: it pushes state on **first contact** and on **config load**, never on
   the heartbeat itself, so the heartbeat can't fight live edits.
+- **The IPAD lamp:** the lamp in the GUI is lit while the surface sends. With no
+  message from the surface for 5 s (`OscController::kSurfaceSilenceMs`), the lamp
+  goes out and the log says so. The next message lights it again.
 - **Slow state sync:** beyond those pushes, `OscController` re-pushes the full
   control state every ~2 s **while the surface is idle** (no control message for
   ~1.5 s), so parameter moves from the desktop GUI or a MIDI controller reach
