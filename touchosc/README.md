@@ -84,7 +84,7 @@ controllers. Every interactive widget is **Send + Receive**, feedback off.
 | `/grid/pages` | ← | int page count, int 1-based current page, then one name per page (up to 16) |
 | `/mix/heading` | ← | `GROUPS`, whatever the strips ride |
 | `/input/<i>/gain` | ⇄ | audio source `i`'s analysis-path trim; 0..1 = −12..+12 dB, live, not saved. A looper lane has no slot: it takes the trim of the lane it loops. The inputs of a swap group (session `swapGroup`) move together |
-| `/input/<i>/reset` | → | trim back to the session file's `inputGainDb` (momentary) |
+| `/input/<i>/reset` | → | trim back to the `inputGainDb` of the rig, or of the session file (momentary) |
 | `/input/<i>/name` `/db` `/active` | ← | source id, `+1.5 dB` readout, 0 hides / 1 shows slot `i` (`i` = 0..3) |
 | `/input/<i>/level` | ← | post-trim analysis RMS ÷ 0.4 (what the mods hear), streamed at 5 Hz |
 | `/calibrate/press` | → | one string: press a step of Live Calibration by name, and show that tab. `levels`, `audio`, `dancer`, `check` show a stage. `room` starts the room capture; `music` starts the music capture, and stops it while it runs; `stop` stops a capture; `gains` sets the gains the rows ask for; `save` saves; `details` opens what is under the rows. No control sends it yet |
@@ -320,10 +320,11 @@ TouchOSC rendering behaviours nothing here can prove:
    fader back, FORCE fires.
 6. **The pages underneath are deaf**, as before: on SET, press where a MIX fader
    would be; nothing should move.
-7. **LOOP** (with `play-live-loop.sh`): the lamp turns red on LOOP and green on
+7. **LOOP** (with a loop rig: a rig with an input that has `loopOf`, such as
+   `--rig motu-loop-a`): the lamp turns red on LOOP and green on
    STOP LOOP, the captions change with it, the bar runs, STOP turns it amber,
    and the level fader changes what the headphones play.
-8. **PRINTS** (with a session that names a `fingerprints` folder):
+8. **PRINTS** (with a launch that has fingerprints in its `fingerprints` folder):
    - Each loaded fingerprint shows one button with its name and its length.
      The other slots are hidden.
    - A press of a button plays the fingerprint. The bar at the left of the
