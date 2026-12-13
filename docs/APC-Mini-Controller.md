@@ -534,7 +534,8 @@ The physical Track Buttons have **RED-only** LEDs (no RGB). In **set mode**, not
 - [removed] Arrow LED persistence (`restorePersistentLeds`)
 
 ### Phase 7: Polish & Integration
-- [x] Handle hot-plug/unplug of controller
+- [x] Connect a controller that is absent at launch: the app tries again at each config load
+- [ ] Detect an unplug during a run. The controller stays marked as connected, and the app does not open the ports again. Restart the app to connect again.
 - [x] Add graceful degradation if controller not present
 - [x] Coordinate with Launch Control XL and nanoKONTROL2 (avoid conflicts)
 

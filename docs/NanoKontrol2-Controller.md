@@ -8,7 +8,7 @@ Status: implemented in `src/NanoKontrol2Controller.h` and `src/NanoKontrol2Contr
 
 **Relationship with the other controllers:**
 - **Launch Control XL 3** — Detailed parameter control (encoders for audio analysis, faders for intents/layers, OLED display).
-- **APC Mini MK2** — Visual config grid navigation only (56 RGB pads, hold-to-confirm jump). Faders, bottom pad row, and Track buttons are intentionally unused.
+- **APC Mini MK2** - Pad grid on all 64 RGB pads, with hold-to-confirm. Faders 1 to 3 set `LiveAgency`, `AudioResp` and `VideoResp`. Track buttons 104, 106 and 107 change the page of a set. See [APC-Mini-Controller.md](APC-Mini-Controller.md).
 - **Korg nanoKONTROL2** — Strip alpha + pause control + ergonomic transport row. Owns the strip alpha / pause / prev-next-config / save / hibernate roles that previously lived on the APC Mini.
 
 Throughout, a "strip" is whatever the loaded config binds the channel strips to: **chain groups** when the config authors a chains manifest (room / voice1 / ... — the same strips the iPad shows), **layers** otherwise. The branch is taken per message via `RenderSubsystem::hasChainManifest()`.
@@ -214,7 +214,9 @@ The Rewind/FFwd LEDs use an `until-ms` timestamp to force them dark for ~120ms o
 
 On `tryConnect()`, the controller sends `value=0` to every CC it ever touches (controlled and unused alike), so unused buttons go visibly dark regardless of prior state from the device itself or another host.
 
-The connect attempt is retried on each `onSynthDidLoad`, so the device can be hot-plugged: replug and reload a config and it reconnects.
+`onSynthDidLoad` tries to connect only while the controller is not connected. A nanoKONTROL2 that is absent at launch therefore connects at the next config load after you plug it in.
+
+An unplug during a run is not detected. The controller stays marked as connected, so the app does not open the ports again or send the LED values again. No test shows whether the open ports work again after a replug. Restart the app to connect again.
 
 ---
 
