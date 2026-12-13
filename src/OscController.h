@@ -13,6 +13,7 @@
 #include "gui/panels/IntentSurfaceInfo.h"
 
 #include "MemoryReadyPolicy.h"
+#include "OscGuardedReceiver.h"
 #include "OscSendThread.h"
 // For kAudibleAlphaEpsilon: the iPad's "audible" boundary IS the Korg's.
 #include "NanoKontrol2Controller.h"
@@ -109,6 +110,8 @@ namespace ofxMarkSynth {
 /// its own socket threading and getNextMessage() is synchronous, so unlike the
 /// MIDI controllers no lock-free ring buffer is needed. The iPad's address is
 /// learned from the first inbound packet, so there is no hard-coded client IP.
+/// A datagram that is not OSC is dropped and counted (OscGuardedReceiver.h), and
+/// update() says so in the log, at most once in kDroppedLogIntervalMs.
 ///
 /// Outbound messages are built here on the main thread (the synth reads must
 /// stay on it) but sent from OscSendThread, so no socket call runs on the
@@ -139,6 +142,7 @@ public:
   static constexpr uint64_t kFullSyncIntervalMs  = 2000;  // re-push all control state every ~2 s
   static constexpr uint64_t kIdleGuardMs         = 1500;  // ...but only while the surface is quiet
   static constexpr double   kSlowUpdateWarnMs    = 4.0;   // update() longer than this logs a breakdown
+  static constexpr uint64_t kDroppedLogIntervalMs = 10000; // dropped datagrams are said this often at most
 
   // === Per-strip R/M/S state (/layer/<i>/state) ===
   // The nanoKONTROL2's per-strip cue grammar, packed into one int so the iPad can
@@ -220,7 +224,7 @@ private:
   // broadcast so the iPad can mirror the GUI's impact colouring.
   ofxMarkSynth::IntentSurfaceInfo surfaceInfo;
 
-  ofxOscReceiver receiver;
+  OscGuardedReceiver receiver;
   OscSendThread  sender;
   bool enabled     = true;
   int receivePort_ = kReceivePort;
@@ -235,6 +239,13 @@ private:
 
   bool startReceiver();
   int pollIncoming();  // returns the number of non-/sync messages handled
+
+  // Datagrams the receiver dropped because they are not OSC, not yet said in the log.
+  uint64_t droppedUnsaid_ = 0;
+  std::string droppedLast_;      // the sender and the reason of the last one
+  bool droppedSaid_ = false;
+  uint64_t droppedSaidMs_ = 0;
+  void reportDropped(bool atOnce = false);
   void handleMessage(const ofxOscMessage& m);
 
   // Target resolution (nullptr if absent in the current config).

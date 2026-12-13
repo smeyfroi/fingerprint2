@@ -47,6 +47,7 @@ void OscController::update() {
   for (const auto& line : sender.takeLogLines()) {
     ofLogWarning("OscController") << line;
   }
+  reportDropped();
   sendCount_ = 0;
   sendMs_ = 0.0;
   const auto t0 = Clock::now();
@@ -72,6 +73,7 @@ void OscController::update() {
 void OscController::exit() {
   // ofxOscReceiver tears itself down on destruction. The send thread is joined
   // here so nothing is still sending while the app shuts down.
+  if (listening) reportDropped(true);   // the drops since the last line still get theirs
   listening = false;
   senderReady = false;
   sender.stop();
@@ -128,6 +130,24 @@ void OscController::ensureSender(const std::string& host) {
   sender.setTarget(host, sendPort_);
   senderReady = true;
   ofLogNotice("OscController") << "Echoing OSC state to " << host << ":" << sendPort_;
+}
+
+void OscController::reportDropped(bool atOnce) {
+  const auto dropped = receiver.takeDropped();
+  if (dropped.count > 0) {
+    droppedUnsaid_ += dropped.count;
+    droppedLast_ = "from " + dropped.host + ": " + dropped.reason;
+  }
+  if (droppedUnsaid_ == 0) return;
+  // The first one is said at once. A device that keeps sending them cannot fill the log.
+  const uint64_t now = ofGetElapsedTimeMillis();
+  if (!atOnce && droppedSaid_ && now - droppedSaidMs_ < kDroppedLogIntervalMs) return;
+  ofLogWarning("OscController") << "Dropped " << droppedUnsaid_
+      << (droppedUnsaid_ == 1 ? " datagram that is" : " datagrams that are")
+      << " not OSC; the last came " << droppedLast_;
+  droppedUnsaid_ = 0;
+  droppedSaid_ = true;
+  droppedSaidMs_ = now;
 }
 
 int OscController::pollIncoming() {
