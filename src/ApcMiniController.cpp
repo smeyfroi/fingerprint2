@@ -536,28 +536,6 @@ void ApcMiniController::newMidiMessage(ofxMidiMessage& message) {
 }
 
 void ApcMiniController::drainMidiEvents() {
-  // Overflow fail-safe: the producer had to drop events, possibly including a
-  // pad release. Cancel any active hold and clear the held-cell preview so the
-  // worst case is a hold the performer must re-press — never an unintended
-  // hold-to-commit config switch from a lost note-off.
-  if (midiEventOverflow.exchange(false)) {
-    ofLogWarning("ApcMiniController") << "MIDI event ring overflowed; cancelling any active hold";
-    if (currentHold.active) {
-      int heldPad = currentHold.padNote;
-      currentHold.active = false;
-      currentHold.padNote = -1;
-      if (heldPad >= 0 && heldPad < kPadCount) {
-        // Force a send even if our cached color is stale.
-        padCurrentColors[heldPad] = kColorOff;
-        queuePadLedUpdate(heldPad);
-      }
-    }
-    if (synthPtr) {
-      synthPtr->getPerformanceNavigator().clearPreviewConfig();
-      synthPtr->getPerformanceNavigator().clearPreviewSetCell();
-    }
-  }
-
   midiEventRing.drain([this](const MidiEvent& event) {
     switch (event.status) {
       case MIDI_NOTE_ON:
@@ -577,6 +555,30 @@ void ApcMiniController::drainMidiEvents() {
         break;
     }
   });
+
+  // Overflow fail-safe: the producer had to drop events, possibly including a
+  // pad release. This comes after the drain, because the events that survived can
+  // hold a press whose release was dropped, and that press must not stay armed.
+  // Cancel any active hold and clear the held-cell preview so the
+  // worst case is a hold the performer must re-press — never an unintended
+  // hold-to-commit config switch from a lost note-off.
+  if (midiEventOverflow.exchange(false)) {
+    ofLogWarning("ApcMiniController") << "MIDI event ring overflowed; cancelling any active hold";
+    if (currentHold.active) {
+      int heldPad = currentHold.padNote;
+      currentHold.active = false;
+      currentHold.padNote = -1;
+      if (heldPad >= 0 && heldPad < kPadCount) {
+        // Force a send even if our cached color is stale.
+        padCurrentColors[heldPad] = kColorOff;
+        queuePadLedUpdate(heldPad);
+      }
+    }
+    if (synthPtr) {
+      synthPtr->getPerformanceNavigator().clearPreviewConfig();
+      synthPtr->getPerformanceNavigator().clearPreviewSetCell();
+    }
+  }
 }
 
 void ApcMiniController::handleNoteOn(int note, int velocity) {
