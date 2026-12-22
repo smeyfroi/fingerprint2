@@ -38,6 +38,7 @@ public:
 
   void keyPressedEvent(ofKeyEventArgs& e);
   void keyReleasedEvent(ofKeyEventArgs& e);
+  void keyPressed(ofKeyEventArgs& e) override;
   void keyPressed(int key) override;
   void keyReleased(int key) override;
   void mouseMoved(int x, int y ) override;

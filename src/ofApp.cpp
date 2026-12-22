@@ -41,11 +41,8 @@ void ofApp::keyPressedEvent(ofKeyEventArgs& e) {
   if (isShuttingDown || !synthPtr) {
     return;
   }
-  // A letter is a switch: one press, one change. A key held down repeats, and a held R would start
-  // and stop the recording again and again.
-  if (e.isRepeat && ((e.key >= 'a' && e.key <= 'z') || (e.key >= 'A' && e.key <= 'Z'))) return;
 
-  keyPressed(e.key);
+  keyPressed(e);
 }
 
 void ofApp::keyReleasedEvent(ofKeyEventArgs& e) {
@@ -332,6 +329,19 @@ void ofApp::exit(){
 }
 
 //--------------------------------------------------------------
+// The keys of both windows come through here.
+void ofApp::keyPressed(ofKeyEventArgs& e) {
+  if ((e.key >= 'a' && e.key <= 'z') || (e.key >= 'A' && e.key <= 'Z')) {
+    // A letter is a switch: one press, one change. A key held down repeats, and a held R would
+    // start and stop the recording again and again.
+    if (e.isRepeat) return;
+    // Cmd-R is no R. The event knows its modifiers. ofGetKeyPressed misses one that went down
+    // while another app was in front, as in a switch with Cmd-Tab.
+    if (e.hasModifier(OF_KEY_SUPER) || e.hasModifier(OF_KEY_CONTROL) || e.hasModifier(OF_KEY_ALT)) return;
+  }
+  keyPressed(e.key);
+}
+
 void ofApp::keyPressed(int key){
   if (!synthPtr || isShuttingDown) {
     return;
