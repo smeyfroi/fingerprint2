@@ -198,9 +198,7 @@ int main(int argc, char** argv) {
   std::string initialTab;
   // --gestures DIR: the folder of gestures for every session of this launch, in place of the
   // "gestures" key of the session file. For a session that names no folder: a play script
-  // passes its extra arguments on, so `./play-recorded.sh --gestures DIR` works. Until
-  // 2026-12-22 the engine called a gesture a fingerprint, so --fingerprints DIR still means
-  // the same, for the scripts written before then, and says once that its name is old.
+  // passes its extra arguments on, so `./play-recorded.sh --gestures DIR` works.
   std::filesystem::path gesturesFolder;
   // --launch FILE [--grid NAME] [--rig NAME]: a performance.json or studio.json (or the folder that
   // holds one), the grid to play first and, for the Studio, the rig (ofxMarkSynth LaunchComposer).
@@ -237,10 +235,6 @@ int main(int argc, char** argv) {
     else if (argument == "--two-windows") oneWindow = false;
     else if (argument == "--tab") initialTab = value("a tab name");
     else if (argument == "--gestures") gesturesFolder = value("a folder");
-    else if (argument == "--fingerprints") {
-      gesturesFolder = value("a folder");
-      std::cerr << "Fingerprints: --fingerprints is the old name of --gestures. It is read as before.\n";
-    }
     else if (argument == "--osc-ports") {
       oscReceivePort = std::atoi(value("two ports, IN and OUT").c_str());
       oscSendPort = std::atoi(value("two ports, IN and OUT").c_str());
