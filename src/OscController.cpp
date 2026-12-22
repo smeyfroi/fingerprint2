@@ -17,7 +17,7 @@
 #include "processMods/AgencyControllerMod.hpp"
 #include "audio/IAudioAnalysisSource.hpp"
 #include "audio/Looper.hpp"
-#include "fingerprint/FingerprintPlayer.hpp"
+#include "gesture/GesturePlayer.hpp"
 #include "gui/surfaces/calibrate/SynthLive.hpp"
 
 const std::array<std::string, 7> OscController::kIntentNames = {
@@ -424,9 +424,9 @@ void OscController::handleMessage(const ofxOscMessage& m) {
     return;
   }
 
-  // The fingerprint desk: its buttons carry a constant int or nothing, its faders a float.
-  if (addr.compare(0, 13, "/fingerprint/") == 0) {
-    handleFingerprint(m);
+  // The gesture desk: its buttons carry a constant int or nothing, its faders a float.
+  if (addr.compare(0, 9, "/gesture/") == 0) {
+    handleGesture(m);
     return;
   }
 
@@ -478,38 +478,38 @@ void OscController::handleMessage(const ofxOscMessage& m) {
   }
 }
 
-// The desk the PRINTS tab plays (ofxMarkSynth gui/panels/FingerprintDeskView.hpp is the same
+// The desk the GESTURES tab plays (ofxMarkSynth gui/panels/GestureDeskView.hpp is the same
 // desk in the GUI): every move lands on the settings the engine holds for both.
-void OscController::handleFingerprint(const ofxOscMessage& m) {
-  auto* player = synthPtr->getFingerprintPlayer();
+void OscController::handleGesture(const ofxOscMessage& m) {
+  auto* player = synthPtr->getGesturePlayer();
   if (!player) return;
   const std::string& addr = m.getAddress();
   const float v = m.getNumArgs() >= 1 ? m.getArgAsFloat(0) : 1.0f;   // a bare press counts as down
   auto& placement = player->deskPlacement();
-  const float least = ofxMarkSynth::fingerprint::MIN_SCALE;
+  const float least = ofxMarkSynth::gesture::MIN_SCALE;
   int idx = 0;
 
-  if (matchIndexed(addr, "/fingerprint/", "/fire", idx)) {
+  if (matchIndexed(addr, "/gesture/", "/fire", idx)) {
     if (v <= 0.5f) return;   // momentary press
-    const auto prints = player->list();
-    if (idx < 0 || idx >= static_cast<int>(prints.size())) return;
-    synthPtr->fireFingerprintFromDesk(prints[static_cast<std::size_t>(idx)].name);
-  } else if (addr == "/fingerprint/stop") {
+    const auto gestures = player->list();
+    if (idx < 0 || idx >= static_cast<int>(gestures.size())) return;
+    synthPtr->fireGestureFromDesk(gestures[static_cast<std::size_t>(idx)].name);
+  } else if (addr == "/gesture/stop") {
     if (v > 0.5f) player->stopAll();
-  } else if (addr == "/fingerprint/size") {
+  } else if (addr == "/gesture/size") {
     placement.scale = least + std::clamp(v, 0.0f, 1.0f) * (1.0f - least);
-  } else if (addr == "/fingerprint/opacity") {
+  } else if (addr == "/gesture/opacity") {
     placement.opacity = std::clamp(v, 0.0f, 1.0f);
-  } else if (addr == "/fingerprint/carrier") {
+  } else if (addr == "/gesture/carrier") {
     if (m.getNumArgs() < 1) return;
     const int k = m.getArgAsInt32(0);
-    const auto carriers = synthPtr->getFingerprintCarriers();
+    const auto carriers = synthPtr->getGestureCarriers();
     if (k <= 0) {
-      synthPtr->setFingerprintDeskCarrier({});
+      synthPtr->setGestureDeskCarrier({});
     } else if (k <= static_cast<int>(carriers.size())) {
-      synthPtr->setFingerprintDeskCarrier(carriers[static_cast<std::size_t>(k - 1)].name);
+      synthPtr->setGestureDeskCarrier(carriers[static_cast<std::size_t>(k - 1)].name);
     }
-  } else if (addr == "/fingerprint/place") {
+  } else if (addr == "/gesture/place") {
     if (m.getNumArgs() >= 2) {
       placement.x = std::clamp(m.getArgAsFloat(0), 0.0f, 1.0f);
       placement.y = std::clamp(m.getArgAsFloat(1), 0.0f, 1.0f);
@@ -522,7 +522,7 @@ void OscController::handleFingerprint(const ofxOscMessage& m) {
         placement.y = (static_cast<float>(cell / kPlaceGrid) + 0.5f) / kPlaceGrid;
       }
     }
-  } else if (addr == "/fingerprint/asdrawn") {
+  } else if (addr == "/gesture/asdrawn") {
     if (v > 0.5f) placement.x = placement.y = -1.0f;
   }
 }
@@ -727,7 +727,7 @@ void OscController::sendCurrentState() {
 
   sendInputState();
   sendLoopState();
-  sendFingerprintState();
+  sendGestureState();
 
   // SET tab: pads, quadrants, pages (or a clear when no set).
   sendGridState();
@@ -979,60 +979,60 @@ void OscController::streamLoop() {
   sendFloat("/loop/pos", looper->getPosition01());
 }
 
-void OscController::sendFingerprintState() {
+void OscController::sendGestureState() {
   if (!synthPtr || !senderReady) return;
-  auto* player = synthPtr->getFingerprintPlayer();
+  auto* player = synthPtr->getGesturePlayer();
   if (!player) return;
-  const auto prints = player->list();
-  for (int i = 0; i < kFingerprintSlots; ++i) {
-    const std::string base = "/fingerprint/" + ofToString(i);
-    const bool has = i < static_cast<int>(prints.size());
+  const auto gestures = player->list();
+  for (int i = 0; i < kGestureSlots; ++i) {
+    const std::string base = "/gesture/" + ofToString(i);
+    const bool has = i < static_cast<int>(gestures.size());
     sendFloat(base + "/active", has ? 1.0f : 0.0f);
     if (!has) continue;
-    const auto& print = prints[static_cast<std::size_t>(i)];
-    sendString(base + "/name", asciiOnly(print.name));
+    const auto& info = gestures[static_cast<std::size_t>(i)];
+    sendString(base + "/name", asciiOnly(info.name));
     std::ostringstream length;
-    length << std::fixed << std::setprecision(1) << print.seconds << (print.carves ? " s erases" : " s");
+    length << std::fixed << std::setprecision(1) << info.seconds << (info.carves ? " s erases" : " s");
     sendString(base + "/length", length.str());
   }
   const auto& placement = player->deskPlacement();
-  const float least = ofxMarkSynth::fingerprint::MIN_SCALE;
-  sendFloat("/fingerprint/size", std::clamp((placement.scale - least) / (1.0f - least), 0.0f, 1.0f));
-  sendFloat("/fingerprint/opacity", std::clamp(placement.opacity, 0.0f, 1.0f));
+  const float least = ofxMarkSynth::gesture::MIN_SCALE;
+  sendFloat("/gesture/size", std::clamp((placement.scale - least) / (1.0f - least), 0.0f, 1.0f));
+  sendFloat("/gesture/opacity", std::clamp(placement.opacity, 0.0f, 1.0f));
   // A full push sends every lamp again, changed or not.
   lastCarriers_.clear();
   lastPlaceCell_ = -2;
-  lastFingerprintStatus_.clear();
+  lastGestureStatus_.clear();
   lastPlaying_.fill(-1.0f);
-  streamFingerprints();
+  streamGestures();
 }
 
-void OscController::streamFingerprints() {
+void OscController::streamGestures() {
   // Rides streamIndicators' 5 Hz tick: the progress of what is playing, and each lamp when it changes.
-  auto* player = synthPtr->getFingerprintPlayer();
+  auto* player = synthPtr->getGesturePlayer();
   if (!player) return;
-  const auto prints = player->list();
+  const auto gestures = player->list();
   const auto playing = player->nowPlaying();
-  const int shown = std::min(static_cast<int>(prints.size()), kFingerprintSlots);
+  const int shown = std::min(static_cast<int>(gestures.size()), kGestureSlots);
   for (int i = 0; i < shown; ++i) {
     // Fired twice, the bar follows the one fired last: the least far through.
     float progress = 0.0f;
     bool any = false;
     for (const auto& one : playing) {
-      if (one.name != prints[static_cast<std::size_t>(i)].name) continue;
+      if (one.name != gestures[static_cast<std::size_t>(i)].name) continue;
       progress = any ? std::min(progress, one.progress) : one.progress;
       any = true;
     }
     if (any) progress = std::max(progress, 0.02f);   // a bar that has just begun still shows
     if (progress == lastPlaying_[static_cast<std::size_t>(i)]) continue;
     lastPlaying_[static_cast<std::size_t>(i)] = progress;
-    sendFloat("/fingerprint/" + ofToString(i) + "/playing", progress);
+    sendFloat("/gesture/" + ofToString(i) + "/playing", progress);
   }
 
   // The carrier row: AUTO and the drawn layers of the world now playing, the one chosen, and
   // whether ink laid on each is seen now.
-  const auto carriers = synthPtr->getFingerprintCarriers();
-  const std::string chosen = synthPtr->getFingerprintDeskCarrier();
+  const auto carriers = synthPtr->getGestureCarriers();
+  const std::string chosen = synthPtr->getGestureDeskCarrier();
   int chosenSlot = 0;
   std::array<std::string, kCarrierSlots> names;
   std::array<int, kCarrierSlots> states {};
@@ -1041,7 +1041,7 @@ void OscController::streamFingerprints() {
   for (int k = 1; k < kCarrierSlots && k <= static_cast<int>(carriers.size()); ++k) {
     const auto& carrier = carriers[static_cast<std::size_t>(k - 1)];
     names[static_cast<std::size_t>(k)] = wrapTwoLines(carrier.name, kStripNameLineChars);
-    states[static_cast<std::size_t>(k)] = carrier.alpha >= ofxMarkSynth::Synth::FINGERPRINT_CARRIER_SHOWS ? 1 : 2;
+    states[static_cast<std::size_t>(k)] = carrier.alpha >= ofxMarkSynth::Synth::GESTURE_CARRIER_SHOWS ? 1 : 2;
     if (carrier.name == chosen) chosenSlot = k;
   }
   std::string key = ofToString(chosenSlot);
@@ -1051,7 +1051,7 @@ void OscController::streamFingerprints() {
   if (key != lastCarriers_) {
     lastCarriers_ = key;
     ofxOscMessage message;
-    message.setAddress("/fingerprint/carriers");
+    message.setAddress("/gesture/carriers");
     message.addInt32Arg(chosenSlot);
     for (const auto& name : names) message.addStringArg(name);
     for (const int state : states) message.addInt32Arg(state);
@@ -1068,22 +1068,22 @@ void OscController::streamFingerprints() {
   }
   if (cell != lastPlaceCell_) {
     lastPlaceCell_ = cell;
-    sendInt("/fingerprint/place", cell);
+    sendInt("/gesture/place", cell);
   }
 
   std::string status;
-  if (prints.empty()) {
-    status = "NO FINGERPRINTS IN THIS SESSION";
+  if (gestures.empty()) {
+    status = "NO GESTURES IN THIS SESSION";
   } else if (!ofxMarkSynth::calibrate::synthIsLive(*synthPtr)) {
     status = "ASLEEP: A PRESS WAITS FOR THE WAKE";
   } else if (!playing.empty()) {
     status = ofToString(playing.size()) + " PLAYING";
   } else {
-    status = ofToString(prints.size()) + " LOADED";
+    status = ofToString(gestures.size()) + " LOADED";
   }
-  if (status != lastFingerprintStatus_) {
-    lastFingerprintStatus_ = status;
-    sendString("/fingerprint/status", status);
+  if (status != lastGestureStatus_) {
+    lastGestureStatus_ = status;
+    sendString("/gesture/status", status);
   }
 }
 
@@ -1132,5 +1132,5 @@ void OscController::streamIndicators() {
   }
   streamInputLevels();
   streamLoop();
-  streamFingerprints();
+  streamGestures();
 }

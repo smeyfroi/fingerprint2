@@ -1538,7 +1538,7 @@
 			"fileEncoding": "4",
 			"isa": "PBXFileReference",
 			"lastKnownFileType": "sourcecode.cpp.h",
-			"name": "FingerprintDeskView.hpp",
+			"name": "GestureDeskView.hpp",
 			"sourceTree": "<group>"
 		},
 		"2B233C97-C462-4308-84C2-05BC14E697F0": {
@@ -1729,7 +1729,7 @@
 			"fileEncoding": "4",
 			"isa": "PBXFileReference",
 			"lastKnownFileType": "sourcecode.cpp.h",
-			"name": "FingerprintFile.hpp",
+			"name": "GestureFile.hpp",
 			"sourceTree": "<group>"
 		},
 		"30F95414-F0AB-40F1-ABCE-DE60D51F689F": {
@@ -3016,7 +3016,7 @@
 			"fileEncoding": "4",
 			"isa": "PBXFileReference",
 			"lastKnownFileType": "sourcecode.cpp.h",
-			"name": "PrintsRowView.hpp",
+			"name": "GesturesRowView.hpp",
 			"sourceTree": "<group>"
 		},
 		"538553C2-5B15-47A2-BF3D-810872B64D27": {
@@ -3475,7 +3475,7 @@
 			"fileEncoding": "4",
 			"isa": "PBXFileReference",
 			"lastKnownFileType": "sourcecode.cpp.h",
-			"name": "FingerprintBlend.hpp",
+			"name": "GestureBlend.hpp",
 			"sourceTree": "<group>"
 		},
 		"5FCDE22E-9C8F-4080-BBA6-18BA09EC956C": {
@@ -4319,7 +4319,7 @@
 			"fileEncoding": "4",
 			"isa": "PBXFileReference",
 			"lastKnownFileType": "sourcecode.cpp.h",
-			"name": "FingerprintPlayer.hpp",
+			"name": "GesturePlayer.hpp",
 			"sourceTree": "<group>"
 		},
 		"74511B72-99B6-4831-83C6-4663B92D2A1D": {
@@ -4819,8 +4819,8 @@
 				"74448D00-2E68-4CBA-B3ED-C73E59380E0D"
 			],
 			"isa": "PBXGroup",
-			"name": "fingerprint",
-			"path": "fingerprint",
+			"name": "gesture",
+			"path": "gesture",
 			"sourceTree": "<group>"
 		},
 		"8367438A-0CC1-4241-856D-0CB7F2B2B9C8": {
@@ -5933,7 +5933,7 @@
 			"fileEncoding": "4",
 			"isa": "PBXFileReference",
 			"lastKnownFileType": "sourcecode.cpp.h",
-			"name": "FingerprintCapture.hpp",
+			"name": "GestureCapture.hpp",
 			"sourceTree": "<group>"
 		},
 		"A89CEA30-73D4-4511-817D-D3883318FBEB": {
@@ -7133,7 +7133,7 @@
 			"fileEncoding": "4",
 			"isa": "PBXFileReference",
 			"lastKnownFileType": "sourcecode.cpp.h",
-			"name": "FingerprintPlacement.hpp",
+			"name": "GesturePlacement.hpp",
 			"sourceTree": "<group>"
 		},
 		"CCBFEF22-15B0-47EF-BC72-61F2FF21E845": {
@@ -8386,7 +8386,7 @@
 					"../../../addons/ofxMarkSynth/src/controller",
 					"../../../addons/ofxMarkSynth/src/core",
 					"../../../addons/ofxMarkSynth/src/filterMods",
-					"../../../addons/ofxMarkSynth/src/fingerprint",
+					"../../../addons/ofxMarkSynth/src/gesture",
 					"../../../addons/ofxMarkSynth/src/gui",
 					"../../../addons/ofxMarkSynth/src/gui/panels",
 					"../../../addons/ofxMarkSynth/src/gui/surfaces",
@@ -8536,7 +8536,7 @@
 					"../../../addons/ofxMarkSynth/src/controller",
 					"../../../addons/ofxMarkSynth/src/core",
 					"../../../addons/ofxMarkSynth/src/filterMods",
-					"../../../addons/ofxMarkSynth/src/fingerprint",
+					"../../../addons/ofxMarkSynth/src/gesture",
 					"../../../addons/ofxMarkSynth/src/gui",
 					"../../../addons/ofxMarkSynth/src/gui/panels",
 					"../../../addons/ofxMarkSynth/src/gui/surfaces",
