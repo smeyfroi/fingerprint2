@@ -11,6 +11,7 @@
 #include "config/session/SessionRuntimeSettings.hpp"
 #include "config/ResourceKeys.hpp"
 #include "subsystem/SynthSubsystems.hpp"
+#include "util/DiskSpace.h"
 
 using namespace ofxMarkSynth;
 
@@ -40,6 +41,9 @@ void ofApp::keyPressedEvent(ofKeyEventArgs& e) {
   if (isShuttingDown || !synthPtr) {
     return;
   }
+  // A letter is a switch: one press, one change. A key held down repeats, and a held R would start
+  // and stop the recording again and again.
+  if (e.isRepeat && ((e.key >= 'a' && e.key <= 'z') || (e.key >= 'A' && e.key <= 'Z'))) return;
 
   keyPressed(e.key);
 }
@@ -112,11 +116,30 @@ void ofApp::installSynth(ResourceManager resources, bool studio) {
   ofAddListener(synthPtr->configWillUnloadEvent, this, &ofApp::onSynthWillUnload); // before configureGui
   ofAddListener(synthPtr->configDidLoadEvent, this, &ofApp::onSynthDidLoad); // before configureGui
   synthPtr->configureGui(guiWindowPtr);
+  warnOfLowDiskSpace();   // after configureGui, so that the Log tab and Perform have the line
   if (studio) synthPtr->showStudio();
   if (!initialTab.empty() && !synthPtr->showTab(initialTab)) {
     ofLogWarning("ofApp") << "--tab " << initialTab << ": the Controls window has no tab of that name";
   }
   initialTab.clear();   // once per launch: a reload (another grid, a Studio session) must not replay its steps
+}
+
+// Drawings and takes go to the artefact folder. A full volume stops both in the middle of a show.
+void ofApp::warnOfLowDiskSpace() const {
+  const auto& resources = synthPtr->getConfigSubsystem().resources;
+  const auto folder = resources.get<std::filesystem::path>(ResourceKeys::PerformanceArtefactRootPath);
+  if (!folder) return;
+  std::error_code error;
+  const auto space = std::filesystem::space(*folder, error);
+  if (error) {
+    ofLogWarning("fingerprint2") << "Cannot read the free space of " << folder->string() << ": " << error.message();
+    return;
+  }
+  const auto drawings = resources.get<bool>(ResourceKeys::AutoSnapshotsEnabled);
+  const auto interval = resources.get<float>(ResourceKeys::AutoSnapshotsIntervalSec);
+  const float intervalSec = drawings && *drawings && interval ? *interval : 0.0f;
+  const std::string warning = ofxMarkSynth::diskspace::warning(static_cast<double>(space.available), intervalSec);
+  if (!warning.empty()) ofLogWarning("fingerprint2") << warning << " (" << folder->string() << ")";
 }
 
 void ofApp::queueStudioSession(const std::filesystem::path& path, bool remember) {
