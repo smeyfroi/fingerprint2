@@ -135,7 +135,9 @@ void ofApp::warnOfLowDiskSpace() const {
   const auto drawings = resources.get<bool>(ResourceKeys::AutoSnapshotsEnabled);
   const auto interval = resources.get<float>(ResourceKeys::AutoSnapshotsIntervalSec);
   const float intervalSec = drawings && *drawings && interval ? *interval : 0.0f;
-  const std::string warning = ofxMarkSynth::diskspace::warning(static_cast<double>(space.available), intervalSec);
+  // Each automatic drawing has its snapshot bundle beside it: the layer images of the world that is loaded.
+  const std::string warning = ofxMarkSynth::diskspace::warning(static_cast<double>(space.available), intervalSec,
+                                                               synthPtr->estimatedSnapshotBundleBytes());
   if (!warning.empty()) ofLogWarning("fingerprint2") << warning << " (" << folder->string() << ")";
 }
 
