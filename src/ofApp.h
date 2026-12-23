@@ -38,6 +38,7 @@ public:
 
   void keyPressedEvent(ofKeyEventArgs& e);
   void keyReleasedEvent(ofKeyEventArgs& e);
+  void keyPressed(ofKeyEventArgs& e) override;
   void keyPressed(int key) override;
   void keyReleased(int key) override;
   void mouseMoved(int x, int y ) override;
@@ -53,6 +54,7 @@ public:
   
 private:
   void installSynth(ofxMarkSynth::ResourceManager resources, bool studio);
+  void warnOfLowDiskSpace() const;
   void openStudioSession(const std::filesystem::path& path, bool remember);
   // Play another grid of the launch: the Synth is rebuilt, the rig's inputs and the launch stay.
   void openLaunchGrid(const std::string& grid);
