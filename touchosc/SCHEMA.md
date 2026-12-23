@@ -434,34 +434,40 @@ widget is a clone of one of `liveTab`'s, with its OSC path rewritten:
 `loop-script` splices the LOOP branch into the v3 script (`LOOP_SCRIPT_SPLICES`);
 `v3-script` accepts either script as current, so the two never undo each other.
 
-## 10. PRINTS, the fifth tab (2026-11-13)
+## 10. GESTURES, the fifth tab (2026-11-13)
 
-`prints-page` adds `printsTab` after `loopTab` and `tab_5` / `tabLabel_5` after the
+`gestures-page` adds `gesturesTab` after `loopTab` and `tab_5` / `tabLabel_5` after the
 last tab. It then reframes the 5 tabs at 116 px (x 16, 139, 262, 385, 508). Each
 widget is a clone of a widget that the file already has, with its OSC path rewritten:
 
 | Node | Clone of | OSC |
 |---|---|---|
-| `hdrPrints`, `hdrCarrier`, `hdrPlace`, `hdrInk`, `printsHint` | `hdrSynth` | none |
-| `printsStatus` | `input0/db` | `/fingerprint/status` (text) |
-| `print<i>` (`i` = 0..11) | `input0`'s group head | none; the root script shows and hides it |
-| `printPlaying_<i>` | `input0/level` | `/fingerprint/<i>/playing` |
-| `printFire_<i>` | `input0/reset` | `/fingerprint/<i>/fire` |
-| `printName_<i>`, `printLength_<i>` | `input0/name`, `input0/db` | `/fingerprint/<i>/name`, `/fingerprint/<i>/length` (text) |
-| `carrier_<k>` (`k` = 0..7) | `page_1` | `/fingerprint/carrier` + the constant int `k` |
+| `hdrGestures`, `hdrCarrier`, `hdrPlace`, `hdrInk`, `gesturesHint` | `hdrSynth` | none |
+| `gesturesStatus` | `input0/db` | `/gesture/status` (text) |
+| `gesture<i>` (`i` = 0..11) | `input0`'s group head | none; the root script shows and hides it |
+| `gesturePlaying_<i>` | `input0/level` | `/gesture/<i>/playing` |
+| `gestureFire_<i>` | `input0/reset` | `/gesture/<i>/fire` |
+| `gestureName_<i>`, `gestureLength_<i>` | `input0/name`, `input0/db` | `/gesture/<i>/name`, `/gesture/<i>/length` (text) |
+| `carrier_<k>` (`k` = 0..7) | `page_1` | `/gesture/carrier` + the constant int `k` |
 | `carrierLabel_<k>`, `carrierLabel2_<k>` | `pageLabel_1` | none; the root script writes them |
 | `placeFrame` | `qframe_0` | none |
-| `place_<n>` (`n` = 0..24) | `page_1` | `/fingerprint/place` + the constant int `n` |
+| `place_<n>` (`n` = 0..24) | `page_1` | `/gesture/place` + the constant int `n` |
 | `placeRing` | `padRing` | none; the root script moves it |
-| `asDrawn`, `printStop` | `input0/reset` | `/fingerprint/asdrawn`, `/fingerprint/stop` |
-| `asDrawnLabel`, `printStopLabel`, `printSizeLabel`, `printOpacityLabel` | `input0/resetLabel` | none |
-| `printSize`, `printOpacity` | `input0/gain` | `/fingerprint/size`, `/fingerprint/opacity` |
+| `asDrawn`, `gestureStop` | `input0/reset` | `/gesture/asdrawn`, `/gesture/stop` |
+| `asDrawnLabel`, `gestureStopLabel`, `gestureSizeLabel`, `gestureOpacityLabel` | `input0/resetLabel` | none |
+| `gestureSize`, `gestureOpacity` | `input0/gain` | `/gesture/size`, `/gesture/opacity` |
 
 The widgets of a slot carry the slot number in their names. A name that repeats
 across the 12 slots is a new duplicate name, and `check` refuses new duplicate names.
 
-`prints-script` splices the PRINTS branches into the LOOP script
-(`PRINTS_SCRIPT_SPLICES`). `v3-script` and `loop-script` accept the PRINTS script as
+`gestures-rename` (2026-12-22) gives a layout that carries the tab under its first names the names of
+now. Until then the engine called a gesture a fingerprint: the page was `printsTab`, its widgets
+`print<i>`, `printFire_<i>` and so on, its addresses began with `/fingerprint/`, and the tab read PRINTS.
+The mutation renames those in place and changes nothing else; on a layout that has the names of now it
+does nothing.
+
+`gestures-script` splices the GESTURES branches into the LOOP script
+(`GESTURES_SCRIPT_SPLICES`). `v3-script` and `loop-script` accept the GESTURES script as
 current, so the 3 script mutations do not undo each other.
 
 The carrier buttons and the place cells are page buttons with another path and another

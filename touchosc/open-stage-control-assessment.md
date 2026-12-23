@@ -1,5 +1,7 @@
 # TouchOSC to Open Stage Control: the mapping
 
+> Note of 22 December 2026: the engine's "fingerprint" is now a "gesture". The PRINTS tab is GESTURES and its addresses begin with `/gesture/`. This assessment keeps the words and the addresses of its day. [README.md](README.md) has the names of now.
+
 Written on 14 November 2026. An assessment. Nothing here is built, installed or run.
 
 Expanded on 16 November 2026: section 11 now compares the wider iPad market, distinguishes

@@ -79,7 +79,7 @@ Other options:
   --session FILE       play one session file (the older way, before launch files)
   --studio             a studio launch: one screen, the notebook showing
   --tab NAME           open the Controls window on this tab (perform, patch, live-calibration...)
-  --fingerprints DIR   the folder of fingerprints, in place of the launch's own
+  --gestures DIR       the folder of gestures, in place of the launch's own
   --no-osc             leave the iPad's OSC ports alone
   --no-midi            leave the MIDI controllers alone
   --osc-ports IN OUT   OSC on these ports in place of 8000 and 9000
@@ -169,12 +169,12 @@ int main(int argc, char** argv) {
   // snapshots are both off, whatever the session says.
   bool practice = false;
   // --no-osc: the iPad's port is not bound and nothing is echoed. For a launch that runs by
-  // itself beside the rig (a take replayed, a fingerprint captured): it cannot take the port the
+  // itself beside the rig (a take replayed, a gesture captured): it cannot take the port the
   // live app needs, and a touch on the iPad cannot reach it.
   bool osc = true;
   // --no-midi: the MIDI controllers are left alone: no port is opened and no lamp is set. For a
   // launch that runs by itself beside the rig, as --no-osc is: the copy that captures a
-  // fingerprint must not take the APC, the nanoKONTROL2 or the Launch Control from the app
+  // gesture must not take the APC, the nanoKONTROL2 or the Launch Control from the app
   // that the performer plays.
   bool midi = true;
   // --osc-ports IN OUT: OSC on other ports than the iPad's 8000 and 9000, for a launch that a
@@ -196,10 +196,10 @@ int main(int argc, char** argv) {
   // ("patch:drawer") and steps of a made-up pointer ("perform:wait=4000,click=587x27"). See
   // Gui::showTab and gui/PointerScript.hpp in ofxMarkSynth.
   std::string initialTab;
-  // --fingerprints DIR: the folder of fingerprints for every session of this launch, in place
-  // of the "fingerprints" key of the session file. For a session that names no folder: a play
-  // script passes its extra arguments on, so `./play-recorded.sh --fingerprints DIR` works.
-  std::filesystem::path fingerprintsFolder;
+  // --gestures DIR: the folder of gestures for every session of this launch, in place of the
+  // "gestures" key of the session file. For a session that names no folder: a play script
+  // passes its extra arguments on, so `./play-recorded.sh --gestures DIR` works.
+  std::filesystem::path gesturesFolder;
   // --launch FILE [--grid NAME] [--rig NAME]: a performance.json or studio.json (or the folder that
   // holds one), the grid to play first and, for the Studio, the rig (ofxMarkSynth LaunchComposer).
   // A Studio launch is a studio launch, as --studio is.
@@ -234,7 +234,7 @@ int main(int argc, char** argv) {
     else if (argument == "--one-window") oneWindow = true;
     else if (argument == "--two-windows") oneWindow = false;
     else if (argument == "--tab") initialTab = value("a tab name");
-    else if (argument == "--fingerprints") fingerprintsFolder = value("a folder");
+    else if (argument == "--gestures") gesturesFolder = value("a folder");
     else if (argument == "--osc-ports") {
       oscReceivePort = std::atoi(value("two ports, IN and OUT").c_str());
       oscSendPort = std::atoi(value("two ports, IN and OUT").c_str());
@@ -379,7 +379,7 @@ int main(int argc, char** argv) {
   mainApp->setInitialLaunch({ launchFile, launchGrid, launchRig });
   mainApp->setInitialStudio(initialStudio);
   mainApp->setInitialTab(initialTab);
-  mainApp->setFingerprintsFolder(fingerprintsFolder);
+  mainApp->setGesturesFolder(gesturesFolder);
   mainApp->setPractice(practice);
   mainApp->setOscEnabled(osc);
   mainApp->setMidiEnabled(midi);

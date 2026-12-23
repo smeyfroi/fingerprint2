@@ -51,6 +51,12 @@ Mutations `apply` performs, each idempotent and independently skippable:
                 when the finger lifts, so the host can hold to change pad as the
                 AKAI does: a tap shows the pad's preview, a 400 ms hold applies it.
 
+  gestures-rename (2026-12-22) the engine's fingerprint is a gesture: a layout that
+                carries the PRINTS tab takes the gesture names for the tab, its
+                widgets and their OSC addresses (/fingerprint/... -> /gesture/...).
+                gestures-page and gestures-script build the tab and its root Lua
+                under those names.
+
 Everything is recoverable from git -- the .tosc is versioned, so this tool
 writes no backup files.  `git checkout touchosc/sharksynth.tosc` undoes it.
 """
@@ -1412,7 +1418,7 @@ end
 
 def mutate_v3_script(xml: str) -> tuple[str, str]:
     lua, _, _ = get_script(xml)
-    if lua in (V3_SCRIPT, LOOP_SCRIPT, PRINTS_SCRIPT):
+    if lua in (V3_SCRIPT, LOOP_SCRIPT, GESTURES_SCRIPT):
         return xml, "v3-script: already current, skipped"
     return set_script(xml, V3_SCRIPT), (f"v3-script: root Lua replaced ({len(lua.splitlines())} "
                                         f"-> {len(V3_SCRIPT.splitlines())} lines)")
@@ -1616,35 +1622,35 @@ def mutate_loop_script(xml: str) -> tuple[str, str]:
     if not any(s.name == "loopTab" for s in index_nodes(xml)):
         return xml, "loop-script: no loopTab, skipped"
     lua, _, _ = get_script(xml)
-    if lua in (LOOP_SCRIPT, PRINTS_SCRIPT):
+    if lua in (LOOP_SCRIPT, GESTURES_SCRIPT):
         return xml, "loop-script: already current, skipped"
     return set_script(xml, LOOP_SCRIPT), "loop-script: root Lua gains the LOOP tab"
 
 
 # --------------------------------------------------------------------------- #
-# PRINTS, the fifth tab (2026-11-13): the fingerprint desk
+# GESTURES, the fifth tab (2026-11-13, named PRINTS until 2026-12-22): the gesture desk
 # --------------------------------------------------------------------------- #
 # The artist plays marks from the past into the world now playing (ofxMarkSynth
-# docs/dev/fingerprints.md). The tab is the GUI's Fingerprints section again, on
-# the same settings the engine holds for both:
-#   12 slots      /fingerprint/<i>/fire      a press fires that fingerprint
-#                 /fingerprint/<i>/name, /length, /playing, /active   from the host
-#   carrier row   /fingerprint/carrier k     0 AUTO, k the k-th drawn layer of the world
-#   place square  /fingerprint/place n       a cell of 5 x 5 over the canvas, row-major
-#   WHERE IT WAS DRAWN   /fingerprint/asdrawn
-#   size, opacity /fingerprint/size, /fingerprint/opacity
-#   STOP ALL      /fingerprint/stop
-# The carrier row's names and lamps come from /fingerprint/carriers, the ring on
-# the place square from /fingerprint/place, both in the root script. Every widget
+# docs/dev/gestures.md). The tab is the GESTURES row of the GUI's Perform tab
+# again, on the same settings the engine holds for both:
+#   12 slots      /gesture/<i>/fire      a press fires that gesture
+#                 /gesture/<i>/name, /length, /playing, /active   from the host
+#   carrier row   /gesture/carrier k     0 AUTO, k the k-th drawn layer of the world
+#   place square  /gesture/place n       a cell of 5 x 5 over the canvas, row-major
+#   WHERE IT WAS DRAWN   /gesture/asdrawn
+#   size, opacity /gesture/size, /gesture/opacity
+#   STOP ALL      /gesture/stop
+# The carrier row's names and lamps come from /gesture/carriers, the ring on
+# the place square from /gesture/place, both in the root script. Every widget
 # is a clone of one the file already has.
 
-PRINTS_TAB_X, PRINTS_TAB_W = (16, 139, 262, 385, 508), 116   # five tabs between the 16px margins
-PRINT_SLOTS, PRINT_COLS = 12, 4
+GESTURES_TAB_X, GESTURES_TAB_W = (16, 139, 262, 385, 508), 116   # five tabs between the 16px margins
+GESTURE_SLOTS, GESTURE_COLS = 12, 4
 CARRIER_SLOTS = 8
 PLACE_GRID = 5
-PRINT_AMBER = (1.0, 0.69, 0.19, 1)
-PRINT_DIM = (0.2, 0.21, 0.26, 1)
-PRINT_FIRE = (0.20, 0.55, 0.60, 1)   # the fire buttons: a colour no other tab uses for a press
+GESTURE_AMBER = (1.0, 0.69, 0.19, 1)
+GESTURE_DIM = (0.2, 0.21, 0.26, 1)
+GESTURE_FIRE = (0.20, 0.55, 0.60, 1)   # the fire buttons: a colour no other tab uses for a press
 
 
 def _const_int_button(page_btn: str, name: str, frame, path: str, value: int) -> str:
@@ -1653,53 +1659,53 @@ def _const_int_button(page_btn: str, name: str, frame, path: str, value: int) ->
     b = n_osc(n_name(_strip_ids(page_btn), name), "/grid/page", path)
     anchor = "<conversion>INTEGER</conversion><value>1</value>"
     if b.count(anchor) != 1:
-        raise RuntimeError("prints-page: page_1's argument not in the expected shape")
+        raise RuntimeError("gestures-page: page_1's argument not in the expected shape")
     b = b.replace(anchor, anchor.replace(">1<", f">{value}<"), 1)
-    return n_bool(n_colour(n_frame(b, *frame), "color", PRINT_DIM), "visible", True)
+    return n_bool(n_colour(n_frame(b, *frame), "color", GESTURE_DIM), "visible", True)
 
 
-def _print_slot(i: int, input0: str) -> str:
-    """One fingerprint: a progress bar, a fire button, its name and its length."""
+def _gesture_slot(i: int, input0: str) -> str:
+    """One gesture: a progress bar, a fire button, its name and its length."""
     head, kids = split_group(_strip_ids(input0))
     k = _by_name(kids)
-    col, row = i % PRINT_COLS, i // PRINT_COLS
-    head = n_frame(n_name(head + "<children></children></node>", f"print{i}"),
+    col, row = i % GESTURE_COLS, i // GESTURE_COLS
+    head = n_frame(n_name(head + "<children></children></node>", f"gesture{i}"),
                    16 + 154 * col, 60 + 116 * row, 146, 108)
     head = head[:head.index("<children>")]
-    base = f"/fingerprint/{i}"
+    base = f"/gesture/{i}"
     # Named by slot: a name that repeats across the slots could not be found by name.
-    playing = n_name(n_osc(k["level"], "/input/0/level", base + "/playing"), f"printPlaying_{i}")
+    playing = n_name(n_osc(k["level"], "/input/0/level", base + "/playing"), f"gesturePlaying_{i}")
     playing = n_frame(playing, 0, 0, 10, 108)
-    fire = n_frame(n_name(n_osc(k["reset"], "/input/0/reset", base + "/fire"), f"printFire_{i}"), 14, 0, 132, 108)
-    fire = n_colour(fire, "color", PRINT_FIRE)
-    name = n_name(n_osc(k["name"], "/input/0/name", base + "/name"), f"printName_{i}")
+    fire = n_frame(n_name(n_osc(k["reset"], "/input/0/reset", base + "/fire"), f"gestureFire_{i}"), 14, 0, 132, 108)
+    fire = n_colour(fire, "color", GESTURE_FIRE)
+    name = n_name(n_osc(k["name"], "/input/0/name", base + "/name"), f"gestureName_{i}")
     name = n_int(n_text(n_frame(name, 16, 30, 128, 24), ""), "textSize", 15)
-    length = n_name(n_osc(k["db"], "/input/0/db", base + "/length"), f"printLength_{i}")
+    length = n_name(n_osc(k["db"], "/input/0/db", base + "/length"), f"gestureLength_{i}")
     length = n_int(n_text(n_frame(length, 16, 58, 128, 18), ""), "textSize", 12)
     return join_group(head, [playing, fire, name, length])
 
 
-def _build_prints(live: str, grid: str) -> str:
+def _build_gestures(live: str, grid: str) -> str:
     head, kids = split_group(live)
     k = _by_name(kids)
     _, ikids = split_group(k["input0"])
     ik = _by_name(ikids)
     _, gkids = split_group(grid)
     g = _by_name(gkids)
-    head = n_name(head + "<children></children></node>", "printsTab")
+    head = n_name(head + "<children></children></node>", "gesturesTab")
     head = n_bool(n_frame(head, 0, 0, 640, V3_PAGE_H), "visible", False)
     head = _strip_ids(head[:head.index("<children>")])
 
-    out = [_label(k["hdrSynth"], "hdrPrints", (12, 8, 616, 20), "FINGERPRINTS")]
-    status = n_osc(_strip_ids(ik["db"]), "/input/0/db", "/fingerprint/status")
-    out.append(n_int(n_text(n_frame(n_name(status, "printsStatus"), 16, 30, 608, 24), ""), "textSize", 16))
-    for i in range(PRINT_SLOTS):
-        out.append(_print_slot(i, k["input0"]))
+    out = [_label(k["hdrSynth"], "hdrGestures", (12, 8, 616, 20), "GESTURES")]
+    status = n_osc(_strip_ids(ik["db"]), "/input/0/db", "/gesture/status")
+    out.append(n_int(n_text(n_frame(n_name(status, "gesturesStatus"), 16, 30, 608, 24), ""), "textSize", 16))
+    for i in range(GESTURE_SLOTS):
+        out.append(_gesture_slot(i, k["input0"]))
 
     out.append(_label(k["hdrSynth"], "hdrCarrier", (12, 410, 616, 20), "CARRIER: THE LAYER THAT TAKES THE INK"))
     for c in range(CARRIER_SLOTS):
         frame = (16 + 76 * c, 434, 72, 52)
-        out.append(_const_int_button(g["page_1"], f"carrier_{c}", frame, "/fingerprint/carrier", c))
+        out.append(_const_int_button(g["page_1"], f"carrier_{c}", frame, "/gesture/carrier", c))
     for c in range(CARRIER_SLOTS):   # the names sit ON the buttons, so they draw after them
         x = 16 + 76 * c
         out.append(n_bool(_label(g["pageLabel_1"], f"carrierLabel_{c}", (x, 440, 72, 20), "AUTO" if c == 0 else "", 11),
@@ -1711,72 +1717,108 @@ def _build_prints(live: str, grid: str) -> str:
     for n in range(PLACE_GRID * PLACE_GRID):
         col, row = n % PLACE_GRID, n // PLACE_GRID
         out.append(_const_int_button(g["page_1"], f"place_{n}", (18 + 60 * col, 522 + 52 * row, 56, 48),
-                                     "/fingerprint/place", n))
+                                     "/gesture/place", n))
     out.append(n_bool(n_frame(n_name(_strip_ids(g["padRing"]), "placeRing"), 15, 519, 62, 54), "visible", False))
     drawn = (16, 790, 300, 42)
-    out.append(n_colour(n_frame(n_name(n_osc(_strip_ids(ik["reset"]), "/input/0/reset", "/fingerprint/asdrawn"),
-                                       "asDrawn"), *drawn), "color", PRINT_DIM))
+    out.append(n_colour(n_frame(n_name(n_osc(_strip_ids(ik["reset"]), "/input/0/reset", "/gesture/asdrawn"),
+                                       "asDrawn"), *drawn), "color", GESTURE_DIM))
     out.append(_label(ik["resetLabel"], "asDrawnLabel", drawn, "WHERE IT WAS DRAWN", 14))
 
     out.append(_label(k["hdrSynth"], "hdrInk", (332, 496, 292, 20), "SIZE AND OPACITY"))
-    for name, path, x, cap in (("printSize", "/fingerprint/size", 340, "size"),
-                               ("printOpacity", "/fingerprint/opacity", 424, "opacity")):
+    for name, path, x, cap in (("gestureSize", "/gesture/size", 340, "size"),
+                               ("gestureOpacity", "/gesture/opacity", 424, "opacity")):
         fader = n_osc(_strip_ids(ik["gain"]), "/input/0/gain", path)
         out.append(n_frame(n_name(fader, name), x, 522, 60, 232))
         out.append(_label(ik["resetLabel"], name + "Label", (x - 12, 758, 84, 20), cap, 14))
     stop = (508, 522, 116, 232)
-    out.append(n_colour(n_frame(n_name(n_osc(_strip_ids(ik["reset"]), "/input/0/reset", "/fingerprint/stop"),
-                                       "printStop"), *stop), "color", PRINT_AMBER))
-    out.append(_label(ik["resetLabel"], "printStopLabel", stop, "STOP ALL", 18))
-    out.append(_label(k["hdrSynth"], "printsHint", (332, 790, 292, 42), "A PRESS FIRES WITH WHAT IS SET HERE", 12))
+    out.append(n_colour(n_frame(n_name(n_osc(_strip_ids(ik["reset"]), "/input/0/reset", "/gesture/stop"),
+                                       "gestureStop"), *stop), "color", GESTURE_AMBER))
+    out.append(_label(ik["resetLabel"], "gestureStopLabel", stop, "STOP ALL", 18))
+    out.append(_label(k["hdrSynth"], "gesturesHint", (332, 790, 292, 42), "A PRESS FIRES WITH WHAT IS SET HERE", 12))
     return join_group(head, out)
 
 
-def mutate_prints_page(xml: str) -> tuple[str, str]:
-    if any(s.name == "printsTab" for s in index_nodes(xml)):
-        return xml, "prints-page: printsTab already present, skipped"
+# Until 2026-12-22 the engine called a gesture a fingerprint, and this tab was PRINTS. A layout
+# that carries that tab takes the names of now: the page and its widgets (printsTab ->
+# gesturesTab, printFire_3 -> gestureFire_3), their OSC addresses (/fingerprint/... ->
+# /gesture/...), the page's heading and the tab's label. gestures-script then gives it the root
+# script of now. The host knows the new addresses alone, so the layout on the iPad and the
+# app must come from the same side of the rename.
+OLD_GESTURE_NAME = re.compile(r"<key>name</key><value>(hdrPrints|prints(?:Tab|Status|Hint)|"
+                              r"print(?:\d+|(?:Playing|Fire|Name|Length)_\d+|(?:Size|Opacity|Stop)(?:Label)?))</value>")
+OLD_GESTURE_PATH = "<value>/fingerprint/"
+OLD_GESTURE_TEXTS = (("<default>FINGERPRINTS</default>", "<default>GESTURES</default>"),   # the page's heading
+                     ("<default>PRINTS</default>", "<default>GESTURES</default>"))         # the tab's label
+
+
+def _gesture_name(old: str) -> str:
+    if old == "hdrPrints":
+        return "hdrGestures"
+    return ("gestures" + old[len("prints"):]) if old.startswith("prints") else ("gesture" + old[len("print"):])
+
+
+def mutate_gestures_rename(xml: str) -> tuple[str, str]:
+    if not any(s.name == "printsTab" for s in index_nodes(xml)):
+        return xml, "gestures-rename: no printsTab to rename, skipped"
+    if any(s.name == "gesturesTab" for s in index_nodes(xml)):
+        raise RuntimeError("gestures-rename: the layout has both printsTab and gesturesTab")
+    for old, _ in OLD_GESTURE_TEXTS:
+        if xml.count(old) != 1:
+            raise RuntimeError(f"gestures-rename: expected one {old}")
+    xml, names = OLD_GESTURE_NAME.subn(lambda m: f"<key>name</key><value>{_gesture_name(m.group(1))}</value>", xml)
+    paths = xml.count(OLD_GESTURE_PATH)
+    xml = xml.replace(OLD_GESTURE_PATH, "<value>/gesture/")
+    for old, new in OLD_GESTURE_TEXTS:
+        xml = xml.replace(old, new)
+    return xml, (f"gestures-rename: {names} widgets and {paths} addresses of the PRINTS tab take the gesture "
+                 "names; its heading and its tab read GESTURES")
+
+
+def mutate_gestures_page(xml: str) -> tuple[str, str]:
+    if any(s.name == "gesturesTab" for s in index_nodes(xml)):
+        return xml, "gestures-page: gesturesTab already present, skipped"
     kids = root_children(xml)
     names = [k.name for k in kids]
     want = list(V3_PAGES) + ["loopTab"] + [n for i in range(1, 5) for n in (f"tab_{i}", f"tabLabel_{i}")]
     if names != want:
-        raise RuntimeError(f"prints-page: unexpected root children {names}")
+        raise RuntimeError(f"gestures-page: unexpected root children {names}")
     by = {k.name: k for k in kids}
-    prints = _build_prints(by["liveTab"].text, by["gridTab"].text)
+    gestures = _build_gestures(by["liveTab"].text, by["gridTab"].text)
 
     tab5 = n_name(_strip_ids(by["tab_4"].text), "tab_5")
     anchor = "<conversion>INTEGER</conversion><value>4</value>"
     if tab5.count(anchor) != 1:
-        raise RuntimeError("prints-page: tab_4's page argument not in the expected shape")
+        raise RuntimeError("gestures-page: tab_4's page argument not in the expected shape")
     tab5 = tab5.replace(anchor, anchor.replace(">4<", ">5<"), 1)
-    lab5 = n_text(n_name(_strip_ids(by["tabLabel_4"].text), "tabLabel_5"), "PRINTS")
+    lab5 = n_text(n_name(_strip_ids(by["tabLabel_4"].text), "tabLabel_5"), "GESTURES")
     pairs = [(by[f"tab_{i}"].text, by[f"tabLabel_{i}"].text) for i in range(1, 5)] + [(tab5, lab5)]
     tabs = []
     for i, (b, lb) in enumerate(pairs):
         f = Span(b, 0, len(b), 0).frame
         lf = Span(lb, 0, len(lb), 0).frame
-        tabs += [n_frame(b, PRINTS_TAB_X[i], f["y"], PRINTS_TAB_W, f["h"]),
-                 n_frame(lb, PRINTS_TAB_X[i], lf["y"], PRINTS_TAB_W, lf["h"])]
+        tabs += [n_frame(b, GESTURES_TAB_X[i], f["y"], GESTURES_TAB_W, f["h"]),
+                 n_frame(lb, GESTURES_TAB_X[i], lf["y"], GESTURES_TAB_W, lf["h"])]
 
     i = by["loopTab"].end
     j = kids[-1].end
-    xml = xml[:i] + prints + "".join(tabs) + xml[j:]
-    return xml, (f"prints-page: PRINTS (printsTab: {PRINT_SLOTS} fingerprint slots, the carrier row, the place "
-                 "square, size, opacity, STOP ALL); tabs SET / MIX / LIVE / LOOP / PRINTS")
+    xml = xml[:i] + gestures + "".join(tabs) + xml[j:]
+    return xml, (f"gestures-page: GESTURES (gesturesTab: {GESTURE_SLOTS} gesture slots, the carrier row, the place "
+                 "square, size, opacity, STOP ALL); tabs SET / MIX / LIVE / LOOP / GESTURES")
 
 
-PRINTS_SCRIPT_SPLICES = (
+GESTURES_SCRIPT_SPLICES = (
     ("-- LOOP added 2026-10-29 for a solo musician's looper.\n",
-     "-- LOOP added 2026-10-29 for a solo musician's looper; PRINTS added 2026-11-13,\n"
-     "-- the fingerprint desk.\n"),
+     "-- LOOP added 2026-10-29 for a solo musician's looper; GESTURES added 2026-11-13,\n"
+     "-- the gesture desk (named PRINTS until 2026-12-22).\n"),
     ("local PAGES = {'gridTab', 'ctlTab', 'liveTab', 'loopTab'}\n",
-     "local PAGES = {'gridTab', 'ctlTab', 'liveTab', 'loopTab', 'printsTab'}\n"),
+     "local PAGES = {'gridTab', 'ctlTab', 'liveTab', 'loopTab', 'gesturesTab'}\n"),
     ("function onReceiveOSC(message, connections)\n",
-     """-- ---- PRINTS tab ------------------------------------------------------------
--- The fingerprint desk. /fingerprint/carriers: the chosen slot (0 AUTO), then 8
+     """-- ---- GESTURES tab ------------------------------------------------------------
+-- The gesture desk. /gesture/carriers: the chosen slot (0 AUTO), then 8
 -- names and 8 states (0 no layer, 1 shows, 2 hidden). The chosen one is bright;
 -- a hidden layer is amber, because ink laid on it waits for its fader.
 local function renderCarriers(chosen, names, states)
-  local page = self.children.printsTab
+  local page = self.children.gesturesTab
   if not page then return end
   for k = 0, 7 do
     local btn = page.children['carrier_' .. k]
@@ -1810,11 +1852,11 @@ local function renderCarriers(chosen, names, states)
   end
 end
 
--- /fingerprint/place: the cell chosen in the 5 x 5 square over the canvas, or
+-- /gesture/place: the cell chosen in the 5 x 5 square over the canvas, or
 -- -1 for where the marks were made. The ring sits on the cell; WHERE IT WAS
 -- DRAWN reads bright while it holds.
 local function renderPlace(cell)
-  local page = self.children.printsTab
+  local page = self.children.gesturesTab
   if not page then return end
   local ring = page.children.placeRing
   local target = nil
@@ -1838,13 +1880,13 @@ end
 function onReceiveOSC(message, connections)
 """),
     ("  if path == '/loop/active' or path == '/loop/state' then\n",
-     """  local fp = path:match('^/fingerprint/(%d+)/active$')
-  if fp then
-    local slot = onPage('printsTab', 'print' .. fp)
+     """  local gs = path:match('^/gesture/(%d+)/active$')
+  if gs then
+    local slot = onPage('gesturesTab', 'gesture' .. gs)
     if slot then slot.visible = (#args >= 1) and (args[1].value ~= 0) or false end
     return true
   end
-  if path == '/fingerprint/carriers' then
+  if path == '/gesture/carriers' then
     local chosen = (#args >= 1) and args[1].value or 0
     local names, states = {}, {}
     for k = 1, 8 do
@@ -1854,7 +1896,7 @@ function onReceiveOSC(message, connections)
     renderCarriers(chosen, names, states)
     return true
   end
-  if path == '/fingerprint/place' then
+  if path == '/gesture/place' then
     renderPlace((#args >= 1) and args[1].value or -1)
     return true
   end
@@ -1863,25 +1905,25 @@ function onReceiveOSC(message, connections)
 )
 
 
-def _prints_script() -> str:
+def _gestures_script() -> str:
     lua = LOOP_SCRIPT
-    for old, new in PRINTS_SCRIPT_SPLICES:
+    for old, new in GESTURES_SCRIPT_SPLICES:
         if lua.count(old) != 1:
-            raise RuntimeError(f"prints-script: anchor not unique: {old!r}")
+            raise RuntimeError(f"gestures-script: anchor not unique: {old!r}")
         lua = lua.replace(old, new, 1)
     return lua
 
 
-PRINTS_SCRIPT = _prints_script()
+GESTURES_SCRIPT = _gestures_script()
 
 
-def mutate_prints_script(xml: str) -> tuple[str, str]:
-    if not any(s.name == "printsTab" for s in index_nodes(xml)):
-        return xml, "prints-script: no printsTab, skipped"
+def mutate_gestures_script(xml: str) -> tuple[str, str]:
+    if not any(s.name == "gesturesTab" for s in index_nodes(xml)):
+        return xml, "gestures-script: no gesturesTab, skipped"
     lua, _, _ = get_script(xml)
-    if lua == PRINTS_SCRIPT:
-        return xml, "prints-script: already current, skipped"
-    return set_script(xml, PRINTS_SCRIPT), "prints-script: root Lua gains the PRINTS tab"
+    if lua == GESTURES_SCRIPT:
+        return xml, "gestures-script: already current, skipped"
+    return set_script(xml, GESTURES_SCRIPT), "gestures-script: root Lua gains the GESTURES tab"
 
 
 def _is_v3(xml: str) -> bool:
@@ -1913,8 +1955,9 @@ MUTATIONS = [
     ("loop-page", mutate_loop_page),
     ("loop-script", mutate_loop_script),
     ("loop-hints", mutate_loop_hints),
-    ("prints-page", mutate_prints_page),
-    ("prints-script", mutate_prints_script),
+    ("gestures-rename", mutate_gestures_rename),
+    ("gestures-page", mutate_gestures_page),
+    ("gestures-script", mutate_gestures_script),
 ]
 
 
@@ -2038,8 +2081,8 @@ def check_v3(xml: str, notes: list[str]) -> list[str]:
     rw, rh = root.frame["w"], root.frame["h"]
     names = [s.name for s in root_children(xml)]
     has_loop = "loopTab" in names
-    has_prints = "printsTab" in names
-    page_names = list(V3_PAGES) + (["loopTab"] if has_loop else []) + (["printsTab"] if has_prints else [])
+    has_gestures = "gesturesTab" in names
+    page_names = list(V3_PAGES) + (["loopTab"] if has_loop else []) + (["gesturesTab"] if has_gestures else [])
     want = page_names + [n for i in range(1, len(page_names) + 1) for n in (f"tab_{i}", f"tabLabel_{i}")]
     notes.append(f"root children: {names}" + (" -- as expected" if names == want
                                                else f" -- EXPECTED {want}"))
@@ -2120,27 +2163,27 @@ def check_v3(xml: str, notes: list[str]) -> list[str]:
             notes.append(f"WARNING root script lacks {hook}")
     if has_loop and ("/loop/state" not in lua or "'loopTab'" not in lua):
         notes.append("WARNING root script lacks the LOOP tab")
-    if has_prints:
-        prints = find_node(xml, "printsTab")
-        pk = {s.name: s for s in direct_children(xml, prints)}
-        slots = [n for n in pk if re.fullmatch(r"print\d+", n)]
+    if has_gestures:
+        gestures = find_node(xml, "gesturesTab")
+        pk = {s.name: s for s in direct_children(xml, gestures)}
+        slots = [n for n in pk if re.fullmatch(r"gesture\d+", n)]
         carriers = [n for n in pk if re.fullmatch(r"carrier_\d", n)]
         places = [n for n in pk if re.fullmatch(r"place_\d+", n)]
-        notes.append(f"PRINTS: {len(slots)}/{PRINT_SLOTS} fingerprint slots, {len(carriers)}/{CARRIER_SLOTS} carrier "
+        notes.append(f"GESTURES: {len(slots)}/{GESTURE_SLOTS} gesture slots, {len(carriers)}/{CARRIER_SLOTS} carrier "
                      f"buttons, {len(places)}/{PLACE_GRID * PLACE_GRID} place cells")
-        touch = [pk[n] for n in pk if n.startswith(("print", "carrier_", "place_")) and pk[n].type in ("BUTTON", "GROUP", "FADER")]
+        touch = [pk[n] for n in pk if n.startswith(("gesture", "carrier_", "place_")) and pk[n].type in ("BUTTON", "GROUP", "FADER")]
         touch += [pk[n] for n in ("asDrawn",) if n in pk]
         boxes = [(s.name, s.frame["x"], s.frame["y"], s.frame["x"] + s.frame["w"],
                   s.frame["y"] + s.frame["h"]) for s in touch]
         clashes = [f"{p[0]}/{q[0]}" for i, p in enumerate(boxes) for q in boxes[i + 1:]
                    if p[1] < q[3] and q[1] < p[3] and p[2] < q[4] and q[2] < p[4]]
-        notes.append(f"no two of the {len(touch)} PRINTS touch targets overlap" if not clashes
-                     else f"WARNING PRINTS touch targets overlap: {clashes[:6]}")
-        order = [s.name for s in direct_children(xml, prints)]
+        notes.append(f"no two of the {len(touch)} GESTURES touch targets overlap" if not clashes
+                     else f"WARNING GESTURES touch targets overlap: {clashes[:6]}")
+        order = [s.name for s in direct_children(xml, gestures)]
         under = all(order.index(f"carrier_{c}") < order.index(f"carrierLabel_{c}") for c in range(CARRIER_SLOTS))
         notes.append("carrier names draw over their buttons" if under else "WARNING a carrier name draws under its button")
-        if "/fingerprint/carriers" not in lua or "'printsTab'" not in lua:
-            notes.append("WARNING root script lacks the PRINTS tab")
+        if "/gesture/carriers" not in lua or "'gesturesTab'" not in lua:
+            notes.append("WARNING root script lacks the GESTURES tab")
     notes.append("root script: every v3 address handled; falls through to `return false` "
                  + ("(intact)" if lua.rstrip().endswith("return false\nend") else "-- CHECK"))
     return notes
